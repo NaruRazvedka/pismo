@@ -4,7 +4,7 @@ let dict = null;
 const dictionary = () => dict ||= get("dict.txt").then(r => r.text()).then(t => t.trim().split("\n").slice(1).map(line => { const [ru, en, kind = "", partner = "", forms = "", odd = ""] = line.split("|"), k = key(ru); return { ru, en, kind, partner, forms, k, bare:ye(k), odd:ye(odd.toLowerCase()).split(" ") }; })).catch(e => { dict = null; throw e; });
 // A form is a base-36 count of letters shared with the word, then the rest: книга, 4у = книгу.
 const wordForms = e => e.forms ? e.forms.split(",").map(f => f && e.ru.slice(0, parseInt(f[0], 36)) + f.slice(1)) : [];
-const bareForm = f => ye(key(f));
+const bareForm = f => f.toLowerCase().replace(/['ё]/g, c => c === "ё" ? "е" : ""); // not key(), which remembers every spelling it has seen
 // Best match first, and among equals the more common word, which is the order of the file.
 function lookIn(list, q) {
   const ru = /[а-я]/.test(q), en = q.replace(/^to /, ""), typed = q.replace(/kh/g, "h"), found = [];
@@ -32,6 +32,7 @@ const formTable = e => {
 // A review card needs one short meaning, not the whole entry.
 const shortly = e => { const s = e.en.split(/[;,] */).filter(Boolean), one = s.slice(1, 3).reduce((t, x) => t.length + x.length < 40 ? `${t}, ${x}` : t, s[0]).slice(0, 80); return e.kind[0] === "v" && !/^to /.test(one) ? `to ${one}` : one; };
 const examples = ru => { const seen = new Set(); return STOPS.flatMap(linesOf).filter(([line]) => !seen.has(line) && seen.add(line) && line.match(/[а-яё][а-яё'-]*/gi)?.some(w => find(w)?.lemma === ru)).sort((a, b) => a[0].length - b[0].length).slice(0, 3); };
+const entryOf = (list, w) => list.find(x => x.ru.toLowerCase() === w.toLowerCase()) || list.find(x => x.k === key(w)) || { ru:w, en:find(w).en, kind:"", partner:"", forms:"", k:key(w) };
 const LOOKUP = `<p class="soft">This searches 46,000 words, in Russian or English. Any form will do: ${R("люде'й")} finds ${R("челове'к")}.</p>`;
 let shown = [];
 async function lookUp(q) {
@@ -39,7 +40,11 @@ async function lookUp(q) {
   await new Promise(r => setTimeout(r, 120)); // one search per pause in typing, not per letter
   let list; try { list = await dictionary(); } catch { if ($("#search")?.value.trim()) box.innerHTML = `<p class="soft">The dictionary couldn't load. Connect once and it stays on this device.</p>`; return; }
   if (ye($("#search")?.value.trim().toLowerCase() ?? "") !== q) return; // the search moved on while it loaded
-  const all = lookIn(list, q); shown = all.slice(0, 30);
+  const all = lookIn(list, q);
+  // них, мной and кого are nothing like the word they belong to, and only the course knows them.
+  const form = !all.some(e => e.bare === q) && [...FORMS.values()].find(f => f.k && ye(key(f.say)) === q), home = form && entryOf(list, form.lemma);
+  if (home) all.splice(0, all.length, home, ...all.filter(e => e !== home));
+  shown = all.slice(0, 30);
   box.innerHTML = shown.length ? `<h2>Dictionary</h2><div class="rows cols">${shown.map((e, i) => `<button data-act="entry" data-i="${i}"><span><b>${R(e.ru)}</b><small>${e.en}</small></span></button>`).join("")}</div>${all.length > 30 ? `<p class="soft">The 30 closest of ${all.length.toLocaleString("en")}. Type more letters to narrow it down.</p>` : ""}`
     : $("#found").innerHTML ? "" : "<p>No match. Try a shorter word, or another spelling.</p>";
 }
@@ -47,11 +52,11 @@ Object.assign(ACT, {
   entry: async el => {
     const box = $("#card"), w = el.dataset.w; let e = shown[el.dataset.i];
     if (w) { const list = await dictionary().catch(() => null); if (!list) return toast("The dictionary couldn't load. Check your connection.");
-      e = list.find(x => x.ru.toLowerCase() === w.toLowerCase()) || list.find(x => x.k === key(w)) || { ru:w, en:find(w).en, kind:"", partner:"", forms:"", k:key(w) }; }
-    const course = WORDS.get(e.k), same = course && course[0].toLowerCase() === e.ru.toLowerCase(), lines = same ? examples(course[0]) : [], bare = x => x.replace(/^to /, ""), more = same ? senses([0, e.en]).filter(x => !senses(course).map(bare).includes(bare(x))) : [], kind = about(e), table = formTable(e);
+      e = entryOf(list, w); }
+    const course = WORDS.get(e.k), same = course && course[0].toLowerCase() === e.ru.toLowerCase(), lines = same ? examples(course[0]) : [], bare = x => x.replace(/^to /, ""), more = same ? senses([0, e.en]).filter(x => !senses(course).map(bare).includes(bare(x))) : [], kind = about(e), table = formTable(e), taught = FORMS.get(e.ru.toLowerCase()), part = taught?.k && taught.k !== e.k ? taught : null;
     box.innerHTML = `<div class="cardhead">${sayBtn(e.ru)}<p class="big long">${R(e.ru)}</p><button class="shut" data-act="shut" aria-label="Close">${icon("M6 6l12 12M18 6L6 18")}</button></div>
-      <p class="means">${same ? course[1] : e.en}</p>${more.length ? `<p class="soft">Also: ${more.join(", ")}</p>` : ""}${kind ? `<p class="soft">${kind}.</p>` : ""}
-      ${S.words[e.k] && same ? `<p class="soft">It's in your words already.</p>` : same ? `<button class="cta second" data-act="learn" data-k="${e.k}">Add to my words</button>` : course ? `<p class="soft">Another word with this spelling is in the course, so this one can't be added.</p>` : `<button class="cta second" data-act="adopt">Add to my words</button>`}
+      <p class="means">${same ? course[1] : e.en}</p>${el.note || ""}${more.length ? `<p class="soft">Also: ${more.join(", ")}</p>` : ""}${kind ? `<p class="soft">${kind}.</p>` : ""}
+      ${S.words[e.k] && same ? `<p class="soft">It's in your words already.</p>` : same ? `<button class="cta second" data-act="learn" data-k="${e.k}">Add to my words</button>` : course ? `<p class="soft">Another word with this spelling is in the course, so this one can't be added.</p>` : part ? `<p class="soft">In the course this is a form of ${R(part.lemma)}, “${part.en}”.</p><button class="cta second" data-act="entry" data-w="${part.lemma}">Open that word</button>` : `<button class="cta second" data-act="adopt">Add to my words</button>`}
       ${table ? `<h2>Forms</h2>${table}` : ""}${lines.length ? `<h2>From the lessons</h2><div class="rows">${lines.map(([ru, en]) => row(ru, en)).join("")}</div>` : ""}`;
     box.entry = e; if (!box.open) box.showModal(); box.scrollTop = 0;
     const known = await loadIndex().catch(() => null);

@@ -4,9 +4,14 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 const el = () => ({ innerHTML:"", hidden:false, dataset:{}, classList:{ add(){}, remove(){} }, querySelector:() => null, querySelectorAll:() => [] });
 const main = el(), other = el();
-const ctx = vm.createContext({ console, setTimeout, clearTimeout, btoa, atob, Response, Blob, TextDecoder, fetch:async u => ({ ok:true, text:async () => fs.readFileSync(new URL(`app/${u}`, import.meta.url), "utf8") }), CompressionStream, DecompressionStream, Uint8Array, window:{}, document:{ querySelector:s => s === "#main" ? main : other, addEventListener(){} } });
-const code = ["data", "more", "south", "basics", "home", "extra", "glossary", "drills", "photos", "app", "practice", "dictionary", "pictures"].map(f => fs.readFileSync(new URL(`app/${f}.js`, import.meta.url), "utf8")).join("\n");
-const A = vm.runInContext(code + "\n;({dictionary,lookIn,wordForms,formTable,shortly,addable,STOPS,CAST,UI,ART,WORDS,key,tokens,lat,absorb,grade,S,CHAT,BUILD,bits,isRu,VIEW,newTurn,LEGS,dayKey,point,today,streak,bestStreak,won,sky,copy,legsOf,mem,due,stopDone,current,session,sessionSize,HOME,TWINS,TRIPS,TABLES,alike,others,dueAt,COURSE,FORMS,find,DRILLS,SITUATIONS,READS,situation,DRAWN,STORIES,PICS,PICTURED,PHOTOS,CLOSE,toPic,fromPic,HAND,TALKS,LINKS,drill,deckItems,cloze,linesOf,gaps,exam,block,POINTS,drawnLesson,story,handLesson,tagText,held,start,ACT,tracks,BLENDS,TRAPS,spelling,wording,mistaken,mistakes,joinedLines,packUp,unpack,again,verdict,run:()=>run,CORNERS,setCorner:k=>{corner=k;practice()},setTab:t=>{tab=t;show()}})", ctx);
+const ctx = vm.createContext({ console, setTimeout, clearTimeout, btoa, atob, Response, Blob, TextDecoder, fetch:async u => ({ ok:true, text:async () => fs.readFileSync(new URL(`app/${u}`, import.meta.url), "utf8") }), CompressionStream, DecompressionStream, Uint8Array, navigator:{ userAgent:"" }, window:{}, document:{ querySelector:s => s === "#main" ? main : other, addEventListener(){} } });
+const code = ["data", "more", "south", "basics", "home", "extra", "glossary", "drills", "photos", "app", "practice", "dictionary", "reader", "partner", "pictures"].map(f => fs.readFileSync(new URL(`app/${f}.js`, import.meta.url), "utf8")).join("\n");
+// The same goes for buttons: every action needs a name of its own.
+const twice = []; ctx.twice = twice; vm.runInContext(`{ const real = Object.assign; Object.assign = (to, ...from) => { if (to?.tab && to.quit) for (const x of from) for (const k in x) if (to[k]) twice.push(k); return real(to, ...from); }; }`, ctx);
+const A = vm.runInContext(code + "\n;({stressed,resolve,pasted,remember,settleLine,oldLines,REQUESTS,partner,whichYou,settle,nextRepeat,refresher,dictionary,lookIn,wordForms,formTable,shortly,addable,STOPS,CAST,UI,ART,WORDS,key,tokens,lat,absorb,grade,S,CHAT,BUILD,bits,isRu,VIEW,newTurn,LEGS,dayKey,point,today,streak,bestStreak,won,sky,copy,legsOf,mem,due,stopDone,current,session,sessionSize,HOME,TWINS,TRIPS,TABLES,alike,others,dueAt,COURSE,FORMS,find,DRILLS,SITUATIONS,READS,situation,DRAWN,STORIES,PICS,PICTURED,PHOTOS,CLOSE,toPic,fromPic,HAND,TALKS,LINKS,drill,deckItems,cloze,linesOf,gaps,exam,block,POINTS,drawnLesson,story,handLesson,tagText,held,start,ACT,tracks,BLENDS,TRAPS,spelling,wording,mistaken,mistakes,joinedLines,packUp,unpack,again,verdict,run:()=>run,CORNERS,setCorner:k=>{corner=k;practice()},setTab:t=>{tab=t;show()}})", ctx);
+
+// The files share one scope, where a second function with a taken name silently replaces the first.
+{ const names = [...code.matchAll(/^(?:async )?function (\w+)/gm)].map(m => m[1]); assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []); assert.deepEqual(twice, []); }
 
 const letters = A.STOPS.flatMap(s => s.letters || []).map(l => l[0]);
 assert.equal(new Set(letters).size, 33); assert.equal(letters.length, 33);
@@ -60,7 +65,31 @@ for (const t of ["letter", "practice", "book", "progress", "journey"]) { A.setTa
   const w = { снежинка:["снежи'нка", "snowflake"] }, one = { done:{}, words:{ снежинка:[1, 5, 5] }, mine:w }, two = { done:{}, words:{} }; assert.ok(!A.WORDS.has("снежинка"));
   assert.equal(A.absorb(two, one), true); assert.deepEqual(JSON.stringify([two.mine, two.words]), JSON.stringify([one.mine, one.words])); assert.equal(A.absorb(two, one), false); assert.equal(A.WORDS.get("снежинка")[1], "snowflake");
   for (const bad of [{ дом:["дом", "wrong"] }, { ох:["ох", "<img>"] }, { ох:["ах", "oh"] }, { ох:"ох" }]) assert.equal(A.absorb(two, { mine:bad }), false);
+  A.absorb(two, { mine:{ дома:["до'ма", "at home"] } }); assert.equal(A.FORMS.get("до'ма").lemma, "дом", "an added word replaced a course card"); A.WORDS.delete("дома");
   A.WORDS.delete("снежинка"); A.FORMS.delete("снежи'нка"); console.log(`ok: ${dict.length} words in the dictionary`); }
+
+// Texts from outside: stress put back on the course's own sentences is never wrong, and a doubtful word stays bare.
+{ const W = /[а-яё][а-яё'-]*/gi, lines = [...new Set([...A.STOPS.flatMap(s => [...s.builds.map(b => b[0]), ...(s.read?.lines || []).map(l => l[0])]), ...A.READS.flatMap(r => r.lines.map(l => l[0]))])].join("\n"), was = lines.match(W), now = (await A.stressed(lines.replace(/'/g, ""))).match(W); let open = 0;
+  was.forEach((w, i) => { if (w === now[i] || (w.match(/[аеёиоуыэюя]/gi) || []).length < 2) return; assert.ok(!/['ё]/.test(now[i]), `${w} became ${now[i]}`); open++; }); assert.ok(open < was.length * .05, `${open} of ${was.length} words without stress`);
+  assert.equal(A.pasted(" Приве\u0301т, всё "), "Приве'т, всё"); assert.equal(await A.stressed("КНИГА и Книга <b>"), "КНИ'ГА и Кни'га <b>");
+  for (const [, , text] of Object.values(A.REQUESTS)) assert.ok(!/undefined|null/.test(text())); }
+
+// Sentences that went wrong come back, travel between devices, and damaged ones are ignored.
+{ const ru = "Я живу' в Москве'.", k = A.key(ru); assert.ok(A.remember(ru, "I live in Moscow.")); assert.equal(A.oldLines(3).length, 0); assert.ok(!A.remember("Да.", "Yes.") && !A.remember("Я <b> тут о'чень", "x"));
+  A.S.lines[k][3] = 1; const [q] = A.oldLines(3); assert.equal(q.line, k); assert.equal(q.type, "build"); assert.ok(A.tokens(ru).every(w => q.tiles.map(A.key).includes(w)));
+  A.settleLine(k, true); assert.equal(A.S.lines[k][2], 2); A.settleLine(k, false); assert.equal(A.S.lines[k][2], 1); const c = A.copy(A.S); assert.equal(c.lines[k][0], ru); assert.equal(A.absorb(c, { lines:{ [k]:["Друго'е", "x", 1, 1, 9e15], x:"no" } }), false); A.S.lines = {}; }
+
+// Repeats: the gaps grow with good answers and shrink with poor ones, practising early changes nothing, and there is one a day at most.
+{ const days = i => Math.round((A.S.again[i][1] - A.dueAt(1)) / 864e5) + 1, late = i => { A.S.again[i][1] = A.S.again[i][2] = 1; };
+  assert.equal(A.nextRepeat(), null);
+  for (const i of [0, 1, 2]) for (const l of A.legsOf(i)) A.S.done[`${i}-${l}`] = 1;
+  assert.equal(A.nextRepeat(), 0); A.settle(0, 0); assert.equal(days(0), 16); assert.equal(A.nextRepeat(), null, "one repeat a day"); A.S.again[0][2] -= 864e5; assert.equal(A.nextRepeat(), 1, "the next one tomorrow");
+  A.settle(0, 0); assert.equal(days(0), 16, "early practice keeps the date"); A.settle(0, 6); assert.equal(days(0), 1);
+  late(0); assert.equal(A.nextRepeat(), 0); for (const [missed, d] of [[2, 3], [1, 16], [4, 7], [3, 16], [0, 90], [0, 90]]) { A.settle(0, missed); assert.equal(days(0), d, `${missed} slips`); late(0); } A.S.again[0] = [2, 1, 1]; A.settle(0, 5); assert.equal(days(0), 3);
+  assert.ok(A.whichYou(["Когда' ты был в Москве'?", "When were you in Moscow?"]) && A.whichYou(["Объясни', почему'.", "Explain why."]) && !A.whichYou(["Он до'ма.", "He's at home."]));
+  const c = A.copy({ again:{ 0:[2, 5, 5], 99:[2, 5, 5], x:[2, 5, 5], 1:[9, 5, 5], 2:"no" } }); assert.deepEqual(Object.keys(c.again), ["0"]); assert.equal(A.absorb(c, { again:{ 0:[4, 9, 9] } }), true); assert.equal(A.absorb(c, { again:{ 0:[2, 5, 5] } }), false);
+  for (const box of [2, 6]) A.STOPS.forEach((s, i) => { A.S.again[i] = [box, 1, 1]; for (const l of A.legsOf(i)) A.S.done[`${i}-${l}`] = 1; const steps = A.refresher(i); assert.ok(steps.length > 9 && steps.length < 18, `${s.en}: ${steps.length} questions`); const gapped = steps.filter(q => q.fill).map(q => A.key(q.pair[0])); assert.ok(!steps.some(q => q.type === "build" && gapped.includes(A.key(q.ru))), `${s.en}: a sentence comes twice`); for (const q of steps) if (q.type === "pick") { assert.ok(q.opts.includes(q.a) && new Set(q.opts).size === q.opts.length && q.opts.length > 1, `${s.en}: ${q.big}`); } });
+  A.S.done = {}; A.S.again = {}; }
 
 // Two devices that sync in either order end up the same, and a merge with nothing new reports no change.
 const a = { done:{ "0-words":1 }, words:{ нет:[1, 5, 5], вот:[2, 9, 9] } }, b = { done:{ "0-note":1 }, words:{ нет:[0, 7, 7], bad:[1, 1, 1] } };

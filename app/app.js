@@ -58,16 +58,18 @@ const SKILLS = { words:"Reading", hear:"Listening", make:"Writing" };
 // Getting a harder skill right settles the easier reviews of the same word, or reviews would pile up faster than anyone can do them.
 const EASIER = { words:[], hear:["words"], make:["words", "hear"] };
 const BUILTIN = new Set(WORDS.keys());
-const S = { done:{}, words:{}, mine:{}, hear:{}, make:{}, days:{}, clean:{}, checks:{} };
+const S = { done:{}, words:{}, mine:{}, again:{}, lines:{}, hear:{}, make:{}, days:{}, clean:{}, checks:{} };
 // Merging only ever adds, or takes the newer value, so two devices end up the same whichever order they sync in.
 // Equal times need a tie-break, or each device would keep its own copy for ever.
 const newer = (a, b, i) => !b || a[i] > b[i] || (a[i] === b[i] && String(a) > String(b));
 // Words added from the dictionary bring their own Russian and English along. They come from saved text, so they're checked before use.
 const addable = (k, w) => Array.isArray(w) && w.length === 2 && typeof w[0] === "string" && typeof w[1] === "string" && w[0].length < 50 && /^[а-яё][а-яё' -]*$/i.test(w[0]) && key(w[0]) === k && w[1] && w[1].length < 90 && !/[<>&"`]/.test(w[1]);
+const clean = s => typeof s === "string" && s && s.length < 160 && !/[<>&"`]/.test(s);
+const keepable = (k, l) => Array.isArray(l) && l.length === 5 && clean(l[0]) && clean(l[1]) && key(l[0]) === k && !/[a-z]/i.test(l[0]) && l.slice(2).every(Number.isFinite) && l[2] in GAPS;
 const absorb = (into, from) => {
   let changed = false; into.mine ??= {};
   for (const k in from?.mine || {}) { const w = from.mine[k], old = into.mine[k]; if (!addable(k, w) || BUILTIN.has(k) || old && String(old) >= String(w)) continue;
-    into.mine[k] = w; changed = true; WORDS.set(k, w); FORMS.set(w[0].toLowerCase(), { lemma:w[0], en:w[1], k, say:w[0], tag:"" }); }
+    into.mine[k] = w; changed = true; WORDS.set(k, w); const at = w[0].toLowerCase(); if (!FORMS.has(at)) FORMS.set(at, { lemma:w[0], en:w[1], k, say:w[0], tag:"" }); }
   for (const k in from?.done || {}) if (!into.done[k]) { into.done[k] = 1; changed = true; }
   for (const m in SKILLS) { into[m] ??= {}; for (const k in from?.[m] || {}) {
     const w = from[m][k];
@@ -77,6 +79,10 @@ const absorb = (into, from) => {
   for (const k in from?.clean || {}) if (!into.clean[k]) { into.clean[k] = 1; changed = true; }
   // shortcut: answers given on two devices while both are offline count once, not twice; keep a count per device if that ever matters.
   for (const k in from?.days || {}) if (/^\d{4}-\d\d-\d\d$/.test(k) && from.days[k] > (into.days[k] || 0) && Number.isFinite(from.days[k])) { into.days[k] = from.days[k]; changed = true; }
+  into.again ??= {}; // when each finished station is due for a repeat
+  for (const i in from?.again || {}) { const a = from.again[i]; if (/^\d+$/.test(i) && STOPS[i] && Array.isArray(a) && a.length === 3 && a.every(Number.isFinite) && a[0] in GAPS && newer(a, into.again[i], 2)) { into.again[i] = a; changed = true; } }
+  into.lines ??= {}; // sentences that went wrong, with their own review dates
+  for (const k in from?.lines || {}) { const l = from.lines[k]; if (keepable(k, l) && newer(l, into.lines[k], 4)) { into.lines[k] = l; changed = true; } }
   into.checks ??= {};
   for (const l in from?.checks || {}) { const c = from.checks[l]; if (LEVELS[l] && Array.isArray(c) && c.length === 2 && c.every(Number.isFinite) && c[0] <= 100 && newer(c, into.checks[l], 0)) { into.checks[l] = c; changed = true; } }
   for (const f of ["pet", "sky"]) {
@@ -312,9 +318,9 @@ function progress() {
 const minutes = (i, l) => l === "scene" ? 3 : Math.max(2, Math.round(BUILD[l](STOPS[i]).length / 6));
 function journey() {
   const now = current(), i = now ? now[0] : STOPS.length - 1, s = STOPS[i], fresh = !Object.keys(S.done).length;
-  const legs = legsOf(i), about = now && `Part ${legs.indexOf(now[1]) + 1} of ${legs.length}, about ${minutes(...now)} minutes`, busy = now && waitingWords() > BUSY, read = lastRead(), part = partOf(i), end = STOPS[PARTS[part][1] - 1].km.toLocaleString("en"), learned = Object.keys(S.words).length, left = held();
+  const legs = legsOf(i), about = now && `Part ${legs.indexOf(now[1]) + 1} of ${legs.length}, about ${minutes(...now)} minutes`, busy = now && waitingWords() > BUSY, read = lastRead(), part = partOf(i), end = STOPS[PARTS[part][1] - 1].km.toLocaleString("en"), learned = Object.keys(S.words).length, left = held(), again = nextRepeat();
   const rows = STOPS.map((s, n) => `${n && level(n) === level(n - 1) && n !== SOUTH ? "" : `<li class="grade"><b>${LEVELS[level(n)]}</b><small>${["", "Moscow to Vladivostok with Nina's letter", "The way back, collecting Pavel's answers", n < SOUTH ? "The last stretch, to the wedding" : "South to the sea, after your own suitcase", "One week to fill an album, from the sea to Moscow"][level(n)]}</small></li>`}<li class="${stopDone(n) ? "done" : n === i ? "now" : ""}"><details name="stop" ${n === i ? "open" : ""}><summary><span class="stopdot"></span><span><b>${R(s.ru)}</b><small>${s.en}. ${inline(s.topic)}</small></span><small>${s.km.toLocaleString("en")} km</small></summary>
-    <div class="legs">${legsOf(n).map(l => `<button data-act="leg" data-i="${n}" data-l="${l}" ${now && n === i && l === now[1] ? "data-next" : ""}>${LEGS[l]}${legDone(n, l) ? TICK + '<span class="sr">done</span>' : ""}</button>`).join("")}</div></details></li>`);
+    <div class="legs">${legsOf(n).map(l => `<button data-act="leg" data-i="${n}" data-l="${l}" ${now && n === i && l === now[1] ? "data-next" : ""}>${LEGS[l]}${legDone(n, l) ? TICK + '<span class="sr">done</span>' : ""}</button>`).join("")}${stopDone(n) ? `<button data-act="repeat" data-n="${n}">Repeat it all, mixed<small>${S.again[n] ? inDays(S.again[n][1] <= Date.now() ? 0 : daysTo(S.again[n][1])) : ""}</small></button>` : ""}</div></details></li>`);
   main.innerHTML = `<div class="home"><section class="carriage"><div class="view">${landscape(i)}<p class="petsay" id="petsay" role="status">${chat(fresh ? CHAT[0] : due().length ? ["Слова' ждут!","Your words are waiting!"] : CHAT[Math.random() * CHAT.length | 0])}</p><button class="pet" data-act="pet" aria-label="${petName()} the cat. Tap to hear him.">${dog("happy")}</button></div>
     <h1>${R(s.ru)}</h1><p class="soft">${s.en}, ${s.km.toLocaleString("en")} of ${end} km ${["", "home", "to the sea", "back to Moscow"][part]}</p>
     <p class="brief">${fresh ? `You bought an old book in Moscow and a letter fell out. Nina wrote it to Pavel in Vladivostok and never posted it. You can't read it yet. Take the train, learn Russian on the way and deliver it. ${petName()} is coming too.`
@@ -326,6 +332,7 @@ function journey() {
     ${busy ? `<button class="cta ${left ? "second" : ""}" data-act="daily">Review first, about ${Math.ceil(sessionSize() / 4)} minutes</button><p class="soft catchup">${waitingWords()} words are waiting. They stick better if you catch up before adding more.</p>` : ""}
     ${now ? `<button class="cta ${busy || left ? "second" : ""}" data-act="leg" data-i="${i}" data-l="${now[1]}">${fresh ? "Read your first Russian word" : t("next")}<small>${fresh ? "" : `${LEGS[now[1]]}. `}${about}</small></button>${fresh ? `<button class="quiet wide" data-act="place">I already know some Russian</button>` : ""}` : ""}
     ${learned && !busy ? `<button class="cta ${now || left ? "second" : ""}" data-act="daily">Today's session, about ${Math.ceil(sessionSize() / 4)} minutes</button>` : ""}
+    ${again !== null ? `<button class="cta second" data-act="repeat" data-n="${again}">Repeat ${STOPS[again].en}<small>${STOPS[again].note.title}, about 4 minutes</small></button>` : ""}
     <button class="today" data-act="tab" data-tab="progress">${ticket()}</button>
     <button class="slip" data-act="tab" data-tab="letter"><b lang="ru">${plain(STOPS[Math.max(read, 0)].letter[0])}</b><small>${read < 0 ? "Nina's letter. You'll read this line after Moscow." : `${PARTS[partOf(read)][2]}, ${doneIn(partOf(read))} of ${PARTS[partOf(read)][1] - PARTS[partOf(read)][0]} ${["lines read", "collected", "collected", "captions"][partOf(read)]}`}</small></button>
   </section>
@@ -341,6 +348,7 @@ function letter() {
   ${PARTS.slice(0, now + 1).reverse().map(([from, to, title], n) => (n ? `<h2>${title}</h2>` : "") + sheet(from, to)).join("")}</div>`;
 }
 
+const daysTo = t => Math.max(0, Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / DAY));
 const inDays = d => d < 1 ? "Now" : d === 1 ? "Tomorrow" : `In ${d} days`;
 // [days from now, how many reviews], soonest first
 const schedule = () => { const m = new Map(); for (const [, , , at] of memories()) { const d = Math.max(0, Math.ceil((at - Date.now()) / DAY)); m.set(d, (m.get(d) || 0) + 1); } return [...m].sort((a, b) => a[0] - b[0]); };
@@ -399,9 +407,9 @@ const reviews = n => {
 // Enough questions to punch today's ticket: mostly reviews, then grammar, a word that changes, sentences and a letter line from stations already done.
 const waitingWords = () => new Set(due().map(x => x[0])).size;
 const sessionSize = () => Math.min(40, Math.max(10, GOAL - today(), waitingWords()));
-const BUSY = 40; // with more words than this waiting, the home screen offers them before a new lesson
+const DAILY = "Today's session", BUSY = 40; // with more words than this waiting, the home screen offers them before a new lesson
 const session = () => {
-  const n = sessionSize(), from = STOPS.filter((_, i) => stopDone(i)), some = (list, c) => shuffle(list).slice(0, c), extra = [];
+  const n = sessionSize(), from = STOPS.filter((_, i) => stopDone(i)), some = (list, c) => shuffle(list).slice(0, c), extra = oldLines(3);
   if (from.length) {
     const late = [...from.slice(-4), ...some(from, 2)];
     extra.push(...some(late.flatMap(s => BUILD.note(s).slice(1)), 2), ...some(late.filter(s => s.change && legDone(STOPS.indexOf(s), "change")).flatMap(s => formsOf(s.change)), 2), ...some(late.flatMap(s => s.builds.map(sentence(s, STOPS.indexOf(s)))), 2), ...some(from.filter(s => s.letterWrong), 1).map(s => line(s, STOPS.indexOf(s))), ...some(late.flatMap(mistakes), 1), ...some(late.flatMap(joinedLines), from.length > 1 ? 1 : 0), ...twins(from.length > 2 ? 1 : 0), ...some(late.flatMap(s => s.builds), from.length > 2 ? 2 : 0).map(aloud));
@@ -409,6 +417,11 @@ const session = () => {
   const first = reviews(Math.max(Math.ceil(n / 2), n - extra.length));
   return [...first, ...extra.slice(0, n - first.length)];
 };
+// A sentence that went wrong, in a lesson or a conversation, comes back the next day and then at growing gaps until it has been right five times.
+const LINES = 300, remember = (ru, en) => { const k = key(ru), n = tokens(ru).length, l = [ru, en, 1, dueAt(1), Date.now()]; if (n < 3 || n > 10 || !keepable(k, l)) return false; S.lines[k] = l;
+  for (const [old] of Object.entries(S.lines).sort((a, b) => b[1][4] - a[1][4]).slice(LINES)) delete S.lines[old]; return true; };
+const settleLine = (k, ok) => { const l = S.lines[k]; if (l) S.lines[k] = [l[0], l[1], ok ? Math.min(l[2] + 1, GAPS.length - 1) : 1, dueAt(ok ? Math.min(l[2] + 1, GAPS.length - 1) : 1), Date.now()]; };
+const oldLines = n => Object.entries(S.lines).filter(([, l]) => l[3] <= Date.now() && l[2] < GAPS.length - 1).sort((a, b) => a[1][3] - b[1][3]).slice(0, n).map(([k, [ru, en]]) => { const s = STOPS[Math.max(lastRead(), 0)], known = STOPS.flatMap(x => x.builds).find(b => b[0] === ru); return { ...sentence(s, STOPS.indexOf(s))([ru, en, known?.[2]]), line:k }; });
 const chunk = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 const pick = (o) => ({ type:"pick", ...o, opts: shuffle([o.a, ...o.w]) });
 const ruEn = (w, pool) => pick({ q:"What does this mean?", big:w[0], a:w[1], w:others(w, pool).map(o => o[1]), k:key(w[0]), pair:w });
@@ -431,6 +444,8 @@ const line = (s, i) => pick({ q:partOf(i) === 3 ? "This is under a photograph in
 const formsOf = c => shuffle(c.forms).map(([a, q, en, why]) => pick({ q:"Which form fits?", fill:q, big:q, a, w:shuffle([...new Set(c.forms.map(f => f[0]))].filter(f => key(f) !== key(a))).slice(0, 2), why, en, pair:[q.replace("_", a), en] }));
 const sentence = (s, i) => ([ru, en, alts = []]) => { const bank = [...new Set(s.builds.flatMap(b => tokens(b[0])))].filter(x => !tokens(ru).includes(x)); return { type:"build", ru, en, alts, tiles: shuffle([...bits(ru), ...shuffle(bank).slice(0, 1 + level(i))]) }; };
 
+// English "you" can be ты or вы. A typed answer would have to guess, so these sentences are built from tiles, which show the form.
+const whichYou = ([ru, en]) => !/\(.*(polite|friend|people)/.test(en) && (ru.match(/[а-яё][а-яё'-]*/gi) || []).some(w => { const f = find(w); return f && (/(^|\/)(2|5|!!?)(\/|$)/.test(f.tag.replace(/\(.*/, "").trim()) || /^(ты|вы|твой|ваш)$/.test(plain(f.lemma))); });
 const BUILD = {
   letters: s => { const { groups, read } = BLENDS[STOPS.indexOf(s)], named = l => s.letters.find(x => x[0] === l), soFar = [];
     return groups.flatMap(({ l, tip, join, words }) => { const c = [...l].map(named); soFar.push(...words); const [a, b] = shuffle(words), rest = w => others(w, soFar).map(o => o[0]);
@@ -442,7 +457,7 @@ const BUILD = {
   note: s => [{ type:"note", s }, ...s.fills.map(([q, a, w, en, why]) => pick({ q: isRu(q) ? "Complete it." : "Choose the answer.", fill:q, big:q, a, w, why, pair:[q.replace("_", a), en], en }))],
   change: s => [{ type:"change", c:s.change, at:0 }, ...formsOf(s.change)],
   // From the second half on, some sentences have no word tiles.
-  say: (s, i = STOPS.indexOf(s)) => { const all = shuffle(s.builds), free = i < 7 ? 0 : 1 + level(i); return [...all.slice(free).map(sentence(s, i)), ...all.slice(0, free).map(([ru, en, alts]) => write([ru, en], alts))]; },
+  say: (s, i = STOPS.indexOf(s)) => { const all = shuffle(s.builds), free = i < 7 ? 0 : 1 + level(i); return [...all.slice(free).map(sentence(s, i)), ...all.slice(0, free).map(b => whichYou(b) ? sentence(s, i)(b) : write([b[0], b[1]], b[2]))]; },
   read: s => [{ type:"read", s }, ...s.read.qs.map(([q, a, w]) => pick({ q:"What does the text say?", big:q, ask:true, a, w, lines:s.read.lines, pair:["", ""] }))],
   scene: s => [{ type:"scene", s, turn:0, log:[], tried:[] }, ...(s.letterWrong ? [line(s, STOPS.indexOf(s))] : [])],
 };
@@ -560,7 +575,7 @@ function verdict(ok, pair, why = "") {
   f.querySelector(".cta").focus({ preventScroll:true });
 }
 const score = (...a) => run.test || grade(...a); // a test never touches the review schedule
-const again = s => run.test || run.steps.splice(run.i + 4, 0, { ...s, retry:true, ...(s.opts ? { opts: shuffle(s.opts) } : {}), peeked:false, hide:0, cuts:null });
+const again = s => run.test || (s.missed = true, run.steps.splice(run.i + 4, 0, { ...s, retry:true, ...(s.opts ? { opts: shuffle(s.opts) } : {}), peeked:false, hide:0, cuts:null }));
 
 const scraps = () => `<span class="scraps" aria-hidden="true">${Array.from({ length:26 }, (_, i) => `<i style="--x:${Math.random() * 360 - 180 | 0}px;--y:${-60 - Math.random() * 190 | 0}px;--r:${Math.random() * 720 | 0}deg;--d:${i % 5 * 40}ms"></i>`).join("")}</span>`;
 function finish() {
@@ -570,16 +585,22 @@ function finish() {
   const { id } = run, [i, l] = id ? id.split("-") : [], n = +i;
   const wasDone = id && stopDone(n);
   if (id) { S.done[id] = 1; if (!run.slips) S.clean[id] = 1; if (l === "words") STOPS[n].words.forEach(w => { if (!S.words[key(w[0])]) grade(key(w[0]), true); }); }
+  if (id && !wasDone && stopDone(n)) S.again[n] ??= [2, dueAt(2), 0];
+  if (run.steps.some(x => x.peeked)) run.slips = 1;
+  const back = run.repeat, missed = run.steps.filter(x => !x.retry && (x.missed || x.peeked)).length; if (back !== undefined) settle(back, missed);
+  const kept = (run.lost || []).filter(([ru, en]) => S.lines[key(ru)]?.[4] > Date.now() - 1000 || remember(ru, en)).length;
   save();
   const complete = id && !wasDone && stopDone(n), now = current(), changed = complete && Object.values(UI).filter(u => u[2] === n);
   const proud = id && !complete && l !== "scene" && (l === "letters" ? shuffle(BLENDS[n].read)[0] : shuffle(STOPS[n].builds)[0].slice(0, 2));
   const fresh = won().filter(a => !run.had.includes(a[0])), full = run.was < GOAL && today() >= GOAL;
   const life = complete && opened(SITUATIONS, lastRead()).find(([, n]) => !S.done["life-" + n]), trip = complete && !life && stopDone(2) ? TRIPS.findIndex(s => s.after <= lastRead() + 1 && s.words.some(w => !S.words[key(w[0])])) : -1;
-  const aside = life ? ["life", life[1], life[0].title, `An everyday situation, with ${CAST[life[0].who][1]}`] : trip >= 0 ? ["trip", trip, TRIPS[trip].title, "A side trip with everyday words"] : complete && !now ? ["daily", 0, "Keep your Russian fresh", "Today's session"] : null;
+  const aside = life ? ["life", life[1], life[0].title, `An everyday situation, with ${CAST[life[0].who][1]}`] : trip >= 0 ? ["trip", trip, TRIPS[trip].title, "A side trip with everyday words"] : complete && !now ? ["daily", 0, "Keep your Russian fresh", "Today's session"]
+    : run.title === DAILY && nextRepeat() !== null ? ["repeat", nextRepeat(), `Repeat ${STOPS[nextRepeat()].en}`, STOPS[nextRepeat()].note.title] : null;
   main.innerHTML = `<div class="wrap duo end ${complete ? "" : "part"}"><div class="cheer">${complete ? stamp(n, "new") : ""}${dog("cheer")}${complete || full || fresh.length ? scraps() : ""}</div><div>${complete
     ? `<h1>${n === HOME - 1 ? "You delivered the letter" : n === SOUTH - 1 ? "Every letter is home" : n === ALBUM - 1 ? "You made it to the sea" : n === STOPS.length - 1 ? "The album is full" : ["A new line in the letter", "Another answer from Pavel", "A postcard from Nina", "A new page in the album"][partOf(n)]}</h1><div class="sheet">${letterLine(STOPS[n].letter)}</div>${changed.map(u => `<p>From now on, “${u[0]}” in this app says ${R(u[1])}.</p>`).join("")}${now ? `<p>Next stop: ${STOPS[now[0]].en}. ${inline(STOPS[now[0]].topic)}.</p>` : `<p>You've crossed the country twice, filled an album and learned ${learnedCount()} words. Keep them with a session a day.</p>`}`
+    : back !== undefined ? `<h1>${missed > 5 ? `${STOPS[back].en} needs another go` : `${STOPS[back].en} is fresh again`}</h1><p>${run.slips ? "" : "Not one mistake. "}It comes back ${inDays(daysTo(S.again[back][1])).toLowerCase()}.</p>${missed ? `<details class="credits"><summary><b>Read the grammar again</b></summary>${note(STOPS[back])}</details>` : ""}`
     : `<h1>${id ? `${LEGS[l]} done` : `${run.title} done`}</h1><p>${run.slips ? "" : "Not one mistake. "}${id ? (l === "words" ? "These words will come back for review tomorrow." : now ? `Up next: ${LEGS[now[1]].toLowerCase()} in ${STOPS[now[0]].en}.` : "You can replay any part from the route.") : `${waitingWords() || "No"} ${waitingWords() === 1 ? "word" : "words"} left to review.`}</p>${proud ? `<h2>${l === "letters" ? "You can read this now" : "You can say this now"}</h2><div class="rows">${row(...proud)}</div>` : ""}`}
-    ${run.lost?.length ? `<h2>Worth another look</h2><div class="rows">${run.lost.slice(0, 4).map(p => row(...p)).join("")}</div>` : ""}
+    ${run.lost?.length ? `<h2>Worth another look</h2><div class="rows">${run.lost.slice(0, 4).map(p => row(...p)).join("")}</div>${kept ? `<p class="soft">${kept === 1 ? "The sentence comes" : "The sentences come"} back in Today's session.</p>` : ""}` : ""}
     ${ticket(run.was)}${fresh.length ? `<ul class="awards">${fresh.map(a => award(a, true)).join("")}</ul>` : ""}
     <div class="acts">${id && now ? `<button class="cta" data-act="leg" data-i="${now[0]}" data-l="${now[1]}">${t("next")}</button>` : ""}${aside ? `<button class="cta second" data-act="${aside[0]}" data-n="${aside[1]}">${aside[2]}<small>${aside[3]}</small></button>` : ""}<button class="cta second" data-act="quit">${t("finish")}</button></div></div></div>`;
   main.scrollTop = 0;
@@ -596,7 +617,7 @@ const ACT = {
   say: el => speak(el.dataset.ru, +el.dataset.rate || undefined),
   leg: ({ dataset: { i, l } }) => { const steps = BUILD[l](STOPS[i]); if (l === "scene") newTurn(steps[0]); start(i + "-" + l, `${STOPS[i].en}: ${LEGS[l]}`, steps); if (l === "scene") speak(STOPS[i].scene.turns[0].say[0]); },
   practise: () => start("", "Review", reviews(12)),
-  daily: () => start("", "Today's session", session()),
+  daily: () => start("", DAILY, session()),
   quit: () => { run = null; wanted++; hush(); save(); show(); },
   next: () => {
     wanted++; hush();
@@ -655,13 +676,14 @@ const ACT = {
     const s = run.steps[run.i], got = key(s.out.map(n => s.tiles[n]).join(" "));
     const ok = [s.ru, ...s.alts].some(a => tokens(a).join(" ") === got);
     main.querySelectorAll(".tiles button").forEach(b => b.disabled = true);
+    if (s.line && !s.retry) settleLine(s.line, ok);
     if (!ok) again(s);
     verdict(ok, [s.ru, s.en], ok ? "" : wording(got.split(" "), [s.ru, ...s.alts]));
   },
   type: el => typed(el.dataset.c),
   peek: el => { const s = run.steps[run.i], box = $("#write"); want = plain(s.w[0]).toLowerCase(); s.peeked = true; let n = 0; while (n < want.length && box.value[n]?.toLowerCase() === want[n]) n++; box.value = want.slice(0, n + 1); $("#check").disabled = false; if (n + 1 >= want.length) el.remove(); box.focus({ preventScroll:true }); },
   written: () => {
-    const s = run.steps[run.i], box = $("#write"), flat = x => key(x).replace(/ё/g, "е").replace(/[\s-]+/g, " "), got = flat(box.value), ok = !/[a-z\d]/i.test(box.value) && [s.w[0], ...s.alts].some(a => flat(a) === got);
+    const s = run.steps[run.i], box = $("#write"), flat = x => key(x).replace(/ё/g, "е").replace(/здесь/g, "тут").replace(/[\s-]+/g, " "), got = flat(box.value), ok = !/[a-z\d]/i.test(box.value) && [s.w[0], ...s.alts].some(a => flat(a) === got);
     const twin = !ok && [...WORDS.values()].find(w => flat(w[0]) === got && alike(w, s.w));
     if (twin) { $("#check").disabled = true; box.value = ""; box.focus({ preventScroll:true }); return toast(`${plain(twin[0])} is a good answer, but another word is wanted here. It starts with “${plain(s.w[0])[0].toLowerCase()}”.`); }
     box.disabled = true; box.classList.add(ok ? "right" : "bad"); main.querySelectorAll(".kb button").forEach(b => b.disabled = true);

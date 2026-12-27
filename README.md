@@ -20,7 +20,14 @@ On an iPhone, open the address in Safari, then Share, then Add to Home Screen. A
 
 Inside Claude, progress is shared between your devices. Anywhere else it stays in that browser. To move it, open Progress, press “Copy my code”, and add the code on the other device. Adding a code only ever adds progress.
 
-Without Claude there are no conversations with the characters. Everything else is the same.
+## Conversations without Claude
+
+Inside Claude, Claude plays the characters. Anywhere else an open model, Gemma 4, can do it. Open Practice, then Talk, and choose one:
+
+- **OpenRouter** runs it online for free, up to about 50 messages a day, on a phone or a computer. You need an account and a key there, but no credits: the app only asks for free models. The key stays in that browser and isn't part of your progress code.
+- **LM Studio** runs it on your own computer, offline. Download Gemma 4 E4B in it, then start its server with CORS turned on.
+
+The course, the dictionary, the text reader and the reviews never need a model.
 
 ## Change it
 
@@ -29,6 +36,7 @@ Without Claude there are no conversations with the characters. Everything else i
 - `extra.js`: more side trips, everyday situations (four lines and a conversation) and the reading shelf.
 - `glossary.js`: a card for every word form.
 - `dict.txt`: the dictionary, made from OpenRussian's lists by `node dict-tools/build.mjs <folder with the CSV files>`. `dict-tools/fixes.json` holds corrections. `dictionary.js` searches it.
+- `reader.js`: pasted texts and the requests for chatbots. `partner.js`: the open model behind the conversations.
 - `node check.mjs` tests the content and the logic. Run it after every change.
 - `voice-tools` lists the lines (`clips.mjs`) and records them (`record.py`) with the free Silero voices.
 

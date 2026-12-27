@@ -7,7 +7,7 @@ const LOOK = { K:"К", k:"к", o:"о", O:"О", p:"р", P:"Р", c:"с", C:"С", a
 const tidy = s => { s = s.normalize("NFC").replace(/ѝ/g, "и'").replace(/\*/g, "").trim(); if (/[а-яё]/i.test(s)) s = s.replace(/[A-Za-z]/g, c => LOOK[c] || c);
   return s.split(/([ -])/).map(w => (w.match(/[аеёиоуыэюя]/gi) || []).length < 2 || /ё/i.test(w) ? w.replace(/'/g, "") : w).join(""); };
 const word = /^[а-яё][а-яё'-]*(?: [а-яё'-]+)*$/i, plain = s => s.replace(/'/g, "");
-const english = s => { const t = [...new Set(s.replace(/[<>&"`|]/g, "").split(/\s*;\s*/).map(x => x.replace(/\s+/g, " ").replace(/^[, ]+|[, ]+$/g, "")).filter(Boolean))].join("; "); return t.length < 160 ? t : t.slice(0, 160).replace(/[,;][^,;]*$/, ""); };
+const english = s => { const t = [...new Set(s.replace(/[<>&"`|]/g, "").replace(/genetive/g, "genitive").replace(/[\u0370-\u03ff\u0590-\u0dff\u3040-\u9fff\uac00-\ud7af]+/g, "").split(/\s*;\s*/).map(x => x.replace(/\s+/g, " ").replace(/^[, ]+|[, ]+$/g, "")).filter(x => x && !/[ığşİ]/.test(x)))].join("; "); return t.length < 160 ? t : t.slice(0, 160).replace(/[,;][^,;]*$/, ""); };
 // A missing gender is clear from the last letter, except after a soft sign or for people in -а.
 const gender = r => r.gender || (r.animate === "1" ? "" : /[бвгджзйклмнпрстфхцчшщ]$/.test(r.bare) ? "m" : /(?<!м)[ая]$/.test(r.bare) ? "f" : /[оеё]$/.test(r.bare) ? "n" : "");
 const read = f => { const [h, ...rows] = fs.readFileSync(`${dir}/${f}.csv`, "utf8").replace(/\r/g, "").split("\n").filter(Boolean).map(l => l.split("\t")); return rows.map((r, n) => ({ n, ...Object.fromEntries(h.map((k, i) => [k, r[i] || ""])) })); };
@@ -25,14 +25,15 @@ const WEIGHT = { nouns:1, verbs:2, adjectives:2.2, others:3 }; // each list is s
 const FIX = JSON.parse(fs.readFileSync(new URL("fixes.json", import.meta.url), "utf8"));
 const all = new Map();
 for (const f of Object.keys(TAKE)) for (const r of read(f)) {
-  const ru = tidy(r.accented || r.bare), en = english(r.translations_en); if (!en || !word.test(ru)) continue;
-  const fix = FIX[plain(ru)]?.[f], first = s => { const v = tidy((s || "").split(/[,/;]/)[0]).replace(/[()]/g, ""); return word.test(v) ? v.replace(/([гкхжшчщ]'?)ы('?)$/, "$1и$2") : ""; }; // гру'шы is always гру'ши
-  const forms = TAKE[f](r).map(first); for (const i in fix || {}) forms[i] = fix[i];
-  const id = f + ru, old = all.get(id), partner = tidy((r.partner || "").split(/[,;]/)[0]);
+  const ru = tidy(r.accented || r.bare), fix = FIX[plain(ru)]?.[f], en = fix?.en ?? english(r.translations_en); if (!en || !word.test(ru)) continue;
+  const first = s => { const v = tidy((s || "").split(/[,/;]/)[0]).replace(/[()]/g, ""); return word.test(v) ? v.replace(/([гкхжшчщ]'?)ы('?)$/, "$1и$2") : ""; }; // гру'шы is always гру'ши
+  const forms = TAKE[f](r).map(first); for (const i in fix || {}) if (i in forms) forms[i] = fix[i];
+  const id = f + ru, old = all.get(id), partner = fix?.partner ?? tidy((r.partner || "").split(/[,;]/)[0]);
   if (old) { old.en = english(old.en + "; " + en); if (!old.forms.some(Boolean)) old.forms = forms; continue; }
   all.set(id, { ru, en, kind:KIND[f](r), partner: f === "verbs" && word.test(partner) ? partner : "", forms, rank:r.n * WEIGHT[f], f });
 }
 const list = [...all.values()].sort((a, b) => a.rank - b.rank);
+const stressed = new Map(list.map(e => [plain(e.ru), e.ru])); for (const e of list) if (!/['ё]/.test(e.partner)) e.partner = stressed.get(e.partner) || e.partner;
 const pack = (ru, form) => { if (!form) return ""; let n = 0; while (n < 35 && ru[n] && ru[n] === form[n]) n++; return n.toString(36) + form.slice(n); };
 const start = s => plain(s).toLowerCase().replace(/ё/g, "е").slice(0, 2);
 const lines = list.map(e => [e.ru, e.en, e.kind, e.partner, e.forms.map(x => pack(e.ru, x)).join(",").replace(/,+$/, ""), [...new Set(e.forms.filter(x => x && start(x) !== start(e.ru)).map(plain))].join(" ")].join("|").replace(/\|+$/, ""));

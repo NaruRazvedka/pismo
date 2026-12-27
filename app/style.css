@@ -78,6 +78,7 @@ summary b{font-weight:600;font-size:19px;line-height:1.25;display:block}
 .past .stopdot svg{width:14px;stroke:var(--soft);stroke-width:3}
 .legs{padding:2px 0 16px 40px;display:grid;gap:6px}
 .legs button{min-height:46px;padding:9px 16px;border-radius:10px;background:var(--field);display:flex;justify-content:space-between;gap:12px;align-items:center}
+.legs button>small{color:var(--soft);font-size:14px}
 .legs button[data-next]{box-shadow:inset 3px 0 var(--berry);background:var(--pale);font-weight:600}
 .legs svg{width:18px;height:18px;stroke:var(--soft);stroke-width:2.5;flex:none}
 
@@ -507,3 +508,5 @@ mark.off{color:var(--bad);text-decoration:underline;text-underline-offset:4px}.f
 @media(min-width:900px) and (hover:hover){.kb button{position:relative;height:54px}.kb i{display:block;position:absolute;right:5px;bottom:2px;font:500 11px/1 Onest,sans-serif;color:var(--soft);text-transform:uppercase}}
 /* The smallest phones: the writing box gives its room to the keyboard. */
 @media(max-height:620px) and (max-width:899px){.lesson[data-type=write] .stage{padding:8px 14px;min-height:0;gap:2px}.lesson[data-type=write] .top{margin-bottom:4px}.kb{gap:3px}.kb button{height:40px}.kb .space{height:34px}}
+/* Your own texts */
+.para{display:flex;gap:10px;align-items:flex-start;max-width:680px;margin:14px 0}.para p{flex:1;margin:0;font-size:20px;line-height:1.75;overflow-wrap:anywhere}.para>button{min-width:44px;min-height:44px}.para .known:not(:hover){text-decoration:none}

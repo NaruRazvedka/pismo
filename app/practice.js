@@ -48,6 +48,28 @@ const cloze = ([ru, en], heard, typed) => {
 };
 const gaps = n => { const from = STOPS.filter((_, i) => stopDone(i)), out = []; for (const line of shuffle((from.length ? from : [STOPS[0]]).flatMap(linesOf))) { const st = cloze(line, out.length % 2 === 1, from.length > 7 && out.length % 6 === 4); if (st?.k && out.push(st) === n) break; } return out; };
 
+/* ---------- Repeating a station ---------- */
+// Words have their own reviews. This brings back the rest of a finished station, its grammar, sentences and conversation, as one mixed lesson that starts from memory instead of from the explanation.
+// First after 3 days. With one slip at most it skips a step (16 days, then 90), two or three move it on by one, four or five back by one, and more bring it back tomorrow.
+const settle = (i, missed) => { const [box, when] = S.again[i] || [2, 0], b = missed > 5 ? 1 : when > Date.now() ? 0 : missed > 3 ? Math.max(box - 1, 2) : Math.min(box + (missed > 1 ? 1 : 2), GAPS.length - 1); if (b) S.again[i] = [b, dueAt(b), Date.now()]; };
+// One a day at most. Stations finished before repeats existed, or skipped by a level check, have no date yet and come after the ones that are due, oldest first.
+const nextRepeat = () => {
+  const dates = Object.entries(S.again); if (dates.some(([, a]) => new Date(a[2]).toLocaleDateString("sv") === dayKey())) return null;
+  const ready = dates.filter(([i, a]) => a[1] <= Date.now() && stopDone(+i)).sort((a, b) => a[1][1] - b[1][1])[0]; if (ready) return +ready[0];
+  const n = STOPS.findIndex((_, i) => stopDone(i) && !S.again[i]); return n < 0 ? null : n;
+};
+const refresher = i => {
+  const s = STOPS[i], hard = (S.again[i]?.[0] || 0) > 3, typed = ([q, a]) => i > 5 && isRu(q) && !/=/.test(q) && canWrite([a]);
+  const fills = some(s.fills, 4).map((f, n) => typed(f) && (hard || n % 2) ? drill(f, true) : BUILD.note({ ...s, fills:[f] })[1]);
+  // Each sentence comes once, or an earlier question would give its answer away.
+  const used = new Set(fills.map(f => key(f.pair[0]))), take = (list, n, text) => list.filter(x => !used.has(key(text(x)))).slice(0, n).map(x => (used.add(key(text(x))), x));
+  const forms = s.change && legDone(i, "change") ? take(formsOf(s.change), 2, f => f.pair[0]) : [], builds = take(shuffle(s.builds), 4, b => b[0]);
+  const heard = take(shuffle(linesOf({ ...s, builds:[] })).map(l => cloze(l, true)).filter(Boolean), 2, f => f.pair[0]);
+  const weak = [...s.words].sort((a, b) => (S.words[key(a[0])]?.[0] || 0) - (S.words[key(b[0])]?.[0] || 0)).slice(0, 2);
+  return [...shuffle([...fills, ...forms, ...builds.slice(0, 3).map((b, n) => i > 6 && (hard || !n) && !whichYou(b) ? write([b[0], b[1]], b[2]) : sentence(s, i)(b)), ...heard, ...weak.map((w, n) => (n ? listen : make)(w, s.words, i)), ...builds.slice(3).map(aloud)]), ...(s.letterWrong ? [line(s, i)] : [])];
+};
+ACT.repeat = el => { const i = +el.dataset.n; start("", `Repeat: ${STOPS[i].en}`, refresher(i), { repeat:i }); };
+
 /* ---------- Three ways to use a whole sentence ---------- */
 // Right or wrong: the grammar questions again, but this time nothing says which word to look at.
 const mistakes = s => s.fills.filter(([q]) => isRu(q) && !/=/.test(q)).map(([q, a, w, en, why]) => { const bad = Math.random() < .5, answers = ["It matches", "Something's wrong"]; return pick({ q:"Does the Russian match the English?", big:q.replace("_", bad ? w[Math.random() * w.length | 0] : a), check:true, nohint:true, a:answers[+bad], w:[answers[+!bad]], pair:[q.replace("_", a), en], en, why }); });
@@ -208,31 +230,40 @@ const safe = s => String(s ?? "").replace(/<[^>]*>|[<>&"]/g, "").slice(0, 400);
 const sayNew = ru => tts ? (hush(), tts.speak(plain(ru), { language:"ru" }).catch(() => {})) : voice && speak(ru);
 const brief = n => { const [who, title, scene] = TALKS[n], words = Object.keys(S.words).slice(-260).join(", ");
   return `You are ${CAST[who][1]}, a character in a Russian course, in a short role play called “${title}”. ${scene}
-The learner is a ${LEVELS[level(Math.max(lastRead(), 0))].toLowerCase()}. Speak only Russian, one or two short sentences, at most 12 words, and end with a question while the talk goes on. Call the learner ${["boris", "lena", "misha"].includes(who) ? "ты" : "вы"}. Stay in character and never discuss other topics. Prefer these words and their forms: ${words}.
-Put an apostrophe right after the stressed vowel of every Russian word with two or more syllables, except words with ё and the ending -нибудь, for example: Приве'т! Как дела'? Кто'-нибудь.
-Answer with one JSON object and nothing else: {"ru":"your line","en":"its English","fix":"the learner's last message corrected, or empty if it was fine","why":"the reason in simple English, at most 15 words, or empty","done":false}. Set done to true when the talk has reached a natural end, after about 8 turns. Accept missing stress marks, е for ё and small typing slips.`; };
+The learner is a ${LEVELS[level(Math.max(lastRead(), 0))].toLowerCase()}. Speak only Russian, one or two short sentences, at most 12 words, and end with a question while the talk goes on. Call the learner ${["boris", "lena", "misha"].includes(who) ? "ты" : "вы"}. Stay in character and never discuss other topics. Prefer these words and their forms: ${words}.${ask.open ? "" : `
+Put an apostrophe right after the stressed vowel of every Russian word with two or more syllables, except words with ё and the ending -нибудь, for example: Приве'т! Как дела'? Кто'-нибудь.`}
+Answer with one JSON object and nothing else: {"ru":"your line","en":"its English","fix":"the learner's last message corrected, or empty if it was fine","why":"the reason in simple English, at most 15 words, or empty","mean":"the English of the corrected message, or empty","done":false}. Set done to true when the talk has reached a natural end, after about 8 turns. Accept missing stress marks, е for ё and small typing slips.`; };
 KEYS.talk = "Type with any keyboard: the keys follow the Russian layout shown. Enter sends.";
-VIEW.talk = s => { const [who] = TALKS[s.n]; return `<div class="who">${face(who)}<p><b>${CAST[who][1]}</b> <span class="soft">${R(CAST[who][0])}</span><br><small>Played by Claude. Write anything you like in Russian.</small></p></div>
+VIEW.talk = s => { const [who] = TALKS[s.n]; return `<div class="who">${face(who)}<p><b>${CAST[who][1]}</b> <span class="soft">${R(CAST[who][0])}</span><br><small>Played by ${ask?.who || "Claude"}. Write anything you like in Russian.</small></p></div>
   <div class="chat" aria-live="polite">${s.log.map(m => `<div class="bub ${m.me ? "me" : ""}"><b>${m.me ? R(m.ru) : T(m.ru)}</b>${m.fix ? `<small class="fix">Better: ${T(m.fix)}${m.why ? `<br>${m.why}.` : ""}</small>` : ""}${m.en ? `<details><summary>Translate</summary><small>${m.en}</small></details>` : ""}</div>`).join("")}${s.busy ? `<div class="bub soft">…</div>` : ""}</div>
-  ${s.over || s.busy ? "" : `<input id="write" lang="ru" type="text" inputmode="none" maxlength="160" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your reply in Russian">${keys()}`}`; };
+  ${s.over || s.busy ? "" : `<input id="write" lang="ru" type="text" maxlength="160" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your reply in Russian" ${myKeys ? "" : `inputmode="none"`}><div class="dials">${canHear() ? `<button class="quiet" data-act="dictate">Speak your reply</button>` : ""}<button class="quiet" data-act="myKeys">${myKeys ? "Use the keys on screen" : "Use my own keyboard"}</button></div>${myKeys ? "" : keys()}`}`; };
+let myKeys = false; // a phone's own keyboard brings its dictation along, for browsers that can't listen
 AFTER.talk = s => { $("#foot").innerHTML = s.over ? cont(t("finish")) : `<button class="cta" id="check" data-act="send" disabled>Send</button>`; $("#write")?.focus({ preventScroll:true }); if (s.log.length) main.scrollTop = main.scrollHeight; };
 async function talkOn(s) {
   s.busy = true; step();
   try {
     const history = s.log.map(m => ({ role: m.me ? "user" : "assistant", content: m.me ? m.ru : JSON.stringify({ ru:m.ru, en:m.en }) }));
-    const { text } = await ask([{ role:"user", content:brief(s.n) + "\nStart the scene now." }, ...history], { cache:false }); if (run?.steps[run.i] !== s) return;
-    const a = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
-    const mine = s.log.at(-1); if (mine?.me) { const fix = safe(a.fix); if (fix && key(fix) !== key(mine.ru)) Object.assign(mine, { fix, why:safe(a.why).replace(/\.$/, "") }); else { point(); keep(); } }
+    let a; for (let n = 0; !a; n++) { const { text } = await ask([{ role:"user", content:brief(s.n) + "\nStart the scene now." }, ...history], { cache:false }); if (run?.steps[run.i] !== s) return;
+      try { a = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); if (!/[а-яё]/i.test(a.ru)) throw a = null; } catch (e) { a = null; if (n) throw e || Error("no Russian"); } } // a small model sometimes breaks the format, so it gets a second try
+    if (ask.open) { a.ru = await stressed(String(a.ru)); if (a.fix) a.fix = await stressed(String(a.fix)); if (run?.steps[run.i] !== s) return; }
+    const mine = s.log.at(-1); if (mine?.me) { const fix = safe(a.fix); if (fix && key(fix) !== key(mine.ru)) { const mean = safe(a.mean); Object.assign(mine, { fix, why:safe(a.why).replace(/\.$/, "") }); if (mean) { if (!run.lost?.some(p => p[0] === fix)) (run.lost ??= []).push([fix, mean]); if (remember(fix, mean)) keep(); } run.slips = 1; } else { point(); keep(); } }
     s.log.push({ ru:safe(a.ru), en:safe(a.en) }); s.over = !!a.done || s.log.length > 24;
   } catch (e) {
     if (run?.steps[run.i] !== s) return;
     if (e?.code === "not_granted") { ask = null; run = null; toast("Conversations need your permission to ask Claude."); return show(); }
     if (s.log.at(-1)?.me) s.draft = s.log.pop().ru;
-    toast(e?.code === "rate_limited" ? "Claude needs a break. Try again in a few minutes." : "No answer came back. Send it again."); if (!s.log.length) { run = null; return show(); }
+    toast(trouble(e)); if (!s.log.length) { run = null; return show(); }
   }
   s.busy = false; if (run?.steps[run.i] !== s) return; step();
   if (s.draft) { $("#write").value = s.draft; $("#check").disabled = false; s.draft = ""; } else sayNew(s.log.at(-1).ru);
 }
+const trouble = e => ({ rate_limited: ask?.open ? "That's all the free messages for now. Try again in a minute, or tomorrow." : "Claude needs a break. Try again in a few minutes.", bad_key:"OpenRouter didn't accept the key. Copy it again and connect once more.", no_local:"LM Studio didn't answer. Start its server on this computer, with CORS turned on and a model downloaded.", offline:"No connection. Try again when you're online." })[e?.code] || "No answer came back. Try again.";
+ACT.dictate = el => { const s = run.steps[run.i], ear = new Ear(); ear.lang = "ru-RU"; hush(); wanted++; hearing = ear; el.disabled = true; el.textContent = "Listening…";
+  const back = () => { if (el.isConnected) { el.disabled = false; el.textContent = "Speak your reply"; } };
+  ear.onresult = e => { if (run?.steps[run.i] !== s || !$("#write")) return; $("#write").value = e.results[0][0].transcript.slice(0, 160); $("#check").disabled = false; back(); };
+  ear.onerror = e => { if (/not-allowed|audio-capture/.test(e.error)) { deaf = true; el.remove(); toast("The microphone isn't available here. Your own keyboard may have a microphone key."); } else { back(); toast("Didn't catch that. Try again."); } };
+  ear.onend = back; ear.start(); };
+ACT.myKeys = () => { const typedSoFar = $("#write").value; myKeys = !myKeys; step(); $("#write").value = typedSoFar; $("#check").disabled = !typedSoFar.trim(); $("#write").focus(); };
 Object.assign(ACT, {
   talk: el => { start("", TALKS[el.dataset.n][1], [{ type:"talk", n:+el.dataset.n, log:[] }]); talkOn(run.steps[0]); },
   send: () => { const s = run.steps[run.i], ru = safe($("#write").value).trim(); if (!ru) return; s.log.push({ me:true, ru }); talkOn(s); },
@@ -256,7 +287,8 @@ const CORNERS = {
   talk:["Talk", () => { const met = lastRead(), life = opened(SITUATIONS, met), shelf = opened(READS, met), talks = TALKS.map((x, n) => [...x, n]).filter(x => x[3] <= met), later = list => list.length < SITUATIONS.length ? " More open as you travel." : "";
     return (life.length ? grid("Everyday situations", "Learn four lines, then use them." + later(life), life.map(([s, n]) => card("life", s.title, S.done["life-" + n] ? "Done" : `With ${CAST[s.who][1]}`, `data-n="${n}"`))) : `<p class="soft">Everyday situations and short texts open here from station ${1 + Math.min(...SITUATIONS.map(s => s.after))}.</p>`)
       + grid("The reading shelf", "Messages, recipes, notices and a folk tale. Tap a line for its English.", shelf.map(([r, n]) => card("shelfread", r.title, S.done["shelf-" + n] ? "Read" : r.kind, `data-n="${n}"`)))
-      + (ask ? grid("Conversations", "Say what you like. Claude answers in character and corrects your Russian. This uses your Claude plan.", talks.map(([who, title, , , n]) => card("talk", title, `With ${CAST[who][1]}`, `data-n="${n}"`))) : ""); }],
+      + ownCards()
+      + (ask ? grid("Conversations", ask.open ? "Say what you like. They answer in character and correct your Russian." : "Say what you like. Claude answers in character and corrects your Russian. This uses your Claude plan.", talks.map(([who, title, , , n]) => card("talk", title, `With ${CAST[who][1]}`, `data-n="${n}"`))) : "") + partnerCard(); }],
   skills:["Checks", () => grid("Check your level", "These follow this course. They aren't official exams: the whole line covers A2 and starts on B1.", [...[1, 2, 3, 4].map(l => { const c = S.checks[l]?.[0]; return card("exam", LEVELS[l], c ? `${c >= PASS ? "Passed" : "Best so far"}, ${c}%` : `20 questions, ${PASS}% to pass`, `data-n="${l}"`); }), card("place", "Find my level", "Tells you which station to start from")])
     + grid("Handwriting", "Russians write by hand in joined letters, and several look nothing like print. Trace them, then read them.", HAND.map(([l], n) => card("hand", `<span class="cursive" lang="ru">${l}</span>`, S.done["hand-" + n] ? "Done" : `<span lang="ru">${l}</span>`, `data-n="${n}"`))) + elsewhere()],
 };
