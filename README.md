@@ -26,6 +26,7 @@ Without Claude there are no conversations with the characters. Everything else i
 
 - `data.js`, `more.js`, `south.js`, `home.js`: the 50 stations. The format is explained at the top of `data.js` and `more.js`. Add new stations at the end: saved progress goes by station number.
 - `basics.js`: side trips, tables and the first reading lessons.
+- `extra.js`: more side trips, everyday situations (four lines and a conversation) and the reading shelf.
 - `glossary.js`: a card for every word form.
 - `node check.mjs` tests the content and the logic. Run it after every change.
 - `voice-tools` lists the lines (`clips.mjs`) and records them (`record.py`) with the free Silero voices.

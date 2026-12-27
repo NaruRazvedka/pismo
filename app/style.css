@@ -190,7 +190,7 @@ summary b{font-weight:600;font-size:19px;line-height:1.25;display:block}
 .plan li:first-child i{background:var(--berry)}
 .plan b{text-align:right;font-variant-numeric:tabular-nums}
 .search{width:100%;min-height:50px;border-radius:14px;border:1px solid var(--edge);background:var(--field);padding:8px 16px;margin:16px 0 6px}
-.switch{display:flex;gap:22px;position:sticky;top:0;z-index:1;background:var(--paper);border-bottom:1px solid var(--line);margin-bottom:18px}
+.switch{display:flex;gap:clamp(13px,4.6vw,22px);position:sticky;top:0;z-index:1;background:var(--paper);border-bottom:1px solid var(--line);margin-bottom:18px}
 .switch button{min-height:48px;font-size:15px;font-weight:550;color:var(--soft);border-bottom:2px solid transparent;margin-bottom:-1px}
 .switch button[aria-pressed=true]{color:var(--ink);border-color:var(--berry)}
 .book h2{margin:28px 0 10px}

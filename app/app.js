@@ -166,6 +166,8 @@ const AWARDS = [
   ["Learn 300 words", () => Object.keys(S.words).length, 300],
   ["Write 50 words from memory for a week", () => Object.values(S.make).filter(w => w[0] > 2).length, 50],
   ["Pass three level checks", () => Object.values(S.checks).filter(c => c[0] >= PASS).length, 3],
+  ["Handle 10 everyday situations", () => SITUATIONS.filter((_, n) => S.done["life-" + n]).length, 10],
+  ["Read 8 texts from the shelf", () => READS.filter((_, n) => S.done["shelf-" + n]).length, 8],
   ["Bring all of Pavel's answers home", () => doneIn(0) + doneIn(1), SOUTH],
   ["Reach the Black Sea", () => doneIn(0) + doneIn(1) + doneIn(2), ALBUM],
   ["Fill Tamara's album", () => doneIn(3), STOPS.length - ALBUM],
@@ -437,7 +439,7 @@ const bits = ru => plain(ru).replace(/[.,!?…:;«»]| [—–-](?= )/g, "").spl
 
 function start(id, title, steps, more = {}) { run = { id, title, steps, i:0, total:steps.length, had:won().map(a => a[0]), was:today(), p:0, ...more }; show(); }
 // A lesson left halfway is kept on this device, so a reload or a phone call doesn't lose it. Stations are saved as their number, not their contents.
-const HOLD = "pismo-run", places = [...STOPS, ...TRIPS];
+const HOLD = "pismo-run", places = [...STOPS, ...TRIPS, ...SITUATIONS, ...READS];
 const hold = () => { try { run ? localStorage.setItem(HOLD, JSON.stringify({ ...run, at:Date.now() }, (_, v) => { const n = places.indexOf(v); return n < 0 ? v : { place:n }; })) : localStorage.removeItem(HOLD); } catch {} };
 const held = () => { try { const r = JSON.parse(localStorage.getItem(HOLD), (_, v) => v?.place === undefined ? v : places[v.place]); return r?.i > 0 && r.steps[r.i] && VIEW[r.steps[r.i].type] && Date.now() - r.at < 2 * DAY ? r : null; } catch { return null; } };
 const KEYS = { pick:"1 to 4 choose, Enter continues, Space repeats the sound.", match:"Numbers choose a card, Enter continues.", spell:"Click the letters, or type them on a Russian keyboard. Backspace takes one back, Enter checks.", write:"Type with any keyboard: the keys follow the Russian layout shown. Enter checks.", stress:"Numbers choose a vowel, Space repeats the sound.", change:"Numbers choose a form, Enter continues.", join:"Numbers tap a letter, Enter continues.", fade:"Enter hides more words.", split:"Click the first letter of each word. Enter checks.", read:"Numbers show the English of a line, Enter continues.", aloud:"Enter shows the answer, then counts it.", build:"Numbers add a word, Backspace takes one back, Enter checks.", scene:"Numbers choose a reply, Enter continues.", letters:"Numbers play a letter, Enter continues.", meet:"Numbers play a word, Enter continues.", note:"Enter continues." };
@@ -466,7 +468,7 @@ const gap = h => h.replace("_", '<i class="gap"><span class="sr">blank</span></i
 const VIEW = {
   letters: s => `${H("Meet these letters. Tap each one to hear it.")}<div class="meet">${s.c.map(([l, , ex]) => `<button class="row" data-act="say" data-ru="${l}"><span class="glyph" lang="ru">${l}${"ЬЪ".includes(l) ? "" : `<i>${l.toLowerCase()}</i>`}</span><span><b>${ex}</b>${"ЬЪ".includes(l) ? "<small>a sign, not a sound</small>" : ""}</span>${EAR}</button>`).join("")}</div>`,
   join: s => `${H("Put the letters together. Tap them from left to right.")}<div class="stage tall"><p class="big joined" lang="ru">${[...plain(s.w[0])].map((c, i) => `<button data-act="join" data-n="${i}">${c}</button>`).join("")}</p><p class="big long" id="joined" hidden>${s.w[1]}</p>${s.w[0] === "кот" ? `<span id="joinpic" hidden>${picture("кот")}</span>` : ""}</div>`,
-  meet: s => `${H("New words. Tap each one and say it aloud.")}<div class="meet">${s.c.map(([ru, en]) => `<button class="row" data-act="say" data-ru="${ru}">${hasPic([ru]) ? picture(key(ru)) : ""}<span><b>${R(ru)}</b><small>${hints ? lat(ru) + ", " : ""}${en}</small></span>${EAR}</button>`).join("")}</div>`,
+  meet: s => `${H(s.q || "New words. Tap each one and say it aloud.")}<div class="meet">${s.c.map(([ru, en]) => `<button class="row" data-act="say" data-ru="${ru}">${hasPic([ru]) ? picture(key(ru)) : ""}<span><b>${R(ru)}</b><small>${hints && !s.q ? lat(ru) + ", " : ""}${en}</small></span>${EAR}</button>`).join("")}</div>`,
   match: s => { s.left = s.c.length; return `${H("Match the pairs.")}<p class="soft slipnote" id="slip" role="status"></p><div class="opts grid">${shuffle(s.c).map((w, i, a) => [w, s.right?.[i] || (s.right = shuffle(a))[i]]).map(([l, r]) => `<button class="opt" data-act="match" data-side="ru" data-k="${key(l[0])}" data-ru="${l[0]}">${R(l[0])}</button><button class="opt" data-act="match" data-side="en" data-k="${key(r[0])}">${r[1]}</button>`).join("")}</div>`; },
   pick: s => { const ruOpts = s.opts.every(isRu), text = s.big;
     const lines = s.lines ? `<details class="again"><summary>Read it again</summary>${readLines(s.lines)}</details>` : "";
@@ -501,6 +503,7 @@ const AFTER = {
   pick: s => { $("#foot").hidden = true; if (s.hear) speak(s.hear); else if (s.ask && isRu(s.big)) speak(s.big); },
   build: () => $("#foot").innerHTML = `<button class="cta" id="check" data-act="check" disabled>${t("check")}</button>`,
   scene: s => { s.wait ? $("#foot").innerHTML = cont() : $("#foot").hidden = true;
+    if (run.i && !s.log.length) speak(s.s.scene.turns[0].say[0]);
     if (s.log.length) (s.wait ? $("#foot") : $("#replies")).scrollIntoView({ block:"end" }); },
 };
 const newTurn = s => { s.order = shuffle(s.s.scene.turns[s.turn].opts.map((_, i) => i)); s.tried = []; };

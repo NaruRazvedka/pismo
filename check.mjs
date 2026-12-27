@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 const el = () => ({ innerHTML:"", hidden:false, dataset:{}, classList:{ add(){}, remove(){} }, querySelector:() => null, querySelectorAll:() => [] });
 const main = el(), other = el();
 const ctx = vm.createContext({ console, setTimeout, clearTimeout, btoa, atob, Response, Blob, TextDecoder, CompressionStream, DecompressionStream, Uint8Array, window:{}, document:{ querySelector:s => s === "#main" ? main : other, addEventListener(){} } });
-const code = ["data", "more", "south", "basics", "home", "glossary", "drills", "photos", "app", "practice", "pictures"].map(f => fs.readFileSync(new URL(`app/${f}.js`, import.meta.url), "utf8")).join("\n");
-const A = vm.runInContext(code + "\n;({STOPS,CAST,UI,ART,WORDS,key,tokens,lat,absorb,grade,S,CHAT,BUILD,bits,isRu,VIEW,newTurn,LEGS,dayKey,point,today,streak,bestStreak,won,sky,copy,legsOf,mem,due,stopDone,current,session,sessionSize,HOME,TWINS,TRIPS,TABLES,alike,others,dueAt,COURSE,FORMS,find,DRILLS,DRAWN,STORIES,PICS,PICTURED,PHOTOS,CLOSE,toPic,fromPic,HAND,TALKS,LINKS,drill,deckItems,cloze,linesOf,gaps,exam,block,POINTS,drawnLesson,story,handLesson,tagText,held,start,ACT,tracks,BLENDS,TRAPS,spelling,wording,mistaken,mistakes,joinedLines,packUp,unpack,again,verdict,run:()=>run,CORNERS,setCorner:k=>{corner=k;practice()},setTab:t=>{tab=t;show()}})", ctx);
+const code = ["data", "more", "south", "basics", "home", "extra", "glossary", "drills", "photos", "app", "practice", "pictures"].map(f => fs.readFileSync(new URL(`app/${f}.js`, import.meta.url), "utf8")).join("\n");
+const A = vm.runInContext(code + "\n;({STOPS,CAST,UI,ART,WORDS,key,tokens,lat,absorb,grade,S,CHAT,BUILD,bits,isRu,VIEW,newTurn,LEGS,dayKey,point,today,streak,bestStreak,won,sky,copy,legsOf,mem,due,stopDone,current,session,sessionSize,HOME,TWINS,TRIPS,TABLES,alike,others,dueAt,COURSE,FORMS,find,DRILLS,SITUATIONS,READS,situation,DRAWN,STORIES,PICS,PICTURED,PHOTOS,CLOSE,toPic,fromPic,HAND,TALKS,LINKS,drill,deckItems,cloze,linesOf,gaps,exam,block,POINTS,drawnLesson,story,handLesson,tagText,held,start,ACT,tracks,BLENDS,TRAPS,spelling,wording,mistaken,mistakes,joinedLines,packUp,unpack,again,verdict,run:()=>run,CORNERS,setCorner:k=>{corner=k;practice()},setTab:t=>{tab=t;show()}})", ctx);
 
 const letters = A.STOPS.flatMap(s => s.letters || []).map(l => l[0]);
 assert.equal(new Set(letters).size, 33); assert.equal(letters.length, 33);
@@ -99,6 +99,7 @@ console.log(`ok: two devices match after ${settled} cloud writes`);
 
 // Every Russian word anyone can meet has a card, with a stress mark and a tag that reads properly.
 { const texts = [...A.STOPS.flatMap(s => [s.letter[0], ...A.linesOf(s).map(l => l[0]), ...s.builds.map(b => b[0]), ...s.note.rows.map(r => r[0]), ...s.scene.turns.flatMap(t => t.opts.map(o => o[0]))]), ...A.TRIPS.flatMap(s => s.note.rows.map(r => r[0])), ...A.TABLES.flatMap(t => t[3].flat().filter(c => A.isRu(c))),
+    ...A.SITUATIONS.flatMap(s => [...s.rows.map(r => r[0]), ...s.scene.turns.flatMap(t => [t.say[0], ...t.opts.flatMap(o => [o[0], o[2]])])]), ...A.READS.flatMap(r => [...r.lines.map(l => l[0]), ...r.qs.flatMap(q => [q[0], q[1], ...q[2]])]),
     ...Object.values(A.DRILLS).flatMap(d => d.items.flatMap(([q, a, w]) => [q, a, ...w])), ...A.DRAWN.flatMap(d => d[3].flatMap(i => [i[1], ...(i[3] || [])])), ...A.STORIES.flatMap(s => [s[0], ...s[2].map(l => l[1]), ...s[3].map(q => q[0])])];
   const lost = new Set(), bare = new Set(); for (const x of texts) for (const w of x.match(/[а-яё][а-яё'-]*/gi) || []) { if (w !== "нибудь" && !A.find(w)) lost.add(w.toLowerCase()); if ((w.match(vowels) || []).length > 1 && !/'|ё|-|^обо$/i.test(w)) bare.add(w); }
   assert.deepEqual([[...lost], [...bare]], [[], []]);
@@ -112,6 +113,8 @@ console.log(`ok: two devices match after ${settled} cloud writes`);
   for (const l of [1, 2, 3, 4]) { const e = A.exam(l); assert.equal(e.length, 20); e.forEach(shows); } A.POINTS.forEach(n => { const b = A.block(n); assert.equal(b.length, 4); b.forEach(shows); });
   A.DRAWN.forEach((_, n) => A.drawnLesson(n).forEach(shows)); A.HAND.forEach((_, n) => A.handLesson(n).forEach(shows)); A.tracks().forEach(shows);
   A.STORIES.forEach((s, n) => { for (const x of [...s[2].flatMap(l => l[0].split(" ")), ...s[3].flatMap(q => [q[2], ...q[3]])]) assert.ok(A.PICS[x] || /^[+→✕?!❤]$/.test(x), x); A.story(n).forEach(shows); });
+  for (const s of A.SITUATIONS) { assert.ok(A.CAST[s.who] && s.after < A.STOPS.length && s.rows.length === 4, s.title); s.scene.turns.forEach(t => { assert.ok(t.opts.some(o => o[4]), `${s.title}: no way on`); t.opts.forEach(o => { assert.equal(o.length, 5, s.title); assert.ok(o[2] in voiced, `no recording: ${o[2]}`); assert.ok(t.say[0] in voiced); }); }); A.situation(s).forEach(shows); }
+  for (const r of A.READS) { r.qs.forEach(q => assert.equal(new Set([q[1], ...q[2]]).size, 3, r.title)); A.BUILD.read(r).forEach(shows); }
   A.ACT.quit(); A.setTab("practice"); for (const k of Object.keys(A.CORNERS)) { A.setCorner(k); assert.ok(!/undefined|NaN/.test(main.innerHTML), k); }
   // Finding a level: all right moves on, then two mistakes stop it, and jumping ahead spreads the reviews out.
   for (const k in A.S.done) if (!(k in before)) delete A.S.done[k]; for (const m of ["words", "hear", "make"]) for (const k in A.S[m]) if (!(k in words)) delete A.S[m][k];

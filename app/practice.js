@@ -71,9 +71,19 @@ Object.assign(ACT, {
   fades: () => start("", "From memory", some(finished().flatMap(s => s.builds).filter(b => tokens(b[0]).length > 2 && tokens(b[0]).length < 7), 5).map(([ru, en]) => ({ type:"fade", ru, en, hide:0 }))),
 });
 
+/* ---------- Everyday situations and the reading shelf ---------- */
+// The useful lines, the conversation, then each line again when only its English is given.
+const situation = s => { const talk = { type:"scene", s, turn:0, log:[], tried:[] }; newTurn(talk);
+  return [{ type:"meet", c:s.rows, q:"Lines you'll need. Tap each one and say it aloud." }, talk, ...shuffle(s.rows).flatMap((r, i) => [pick({ q:"How do you say this?", big:r[1], a:r[0], w:s.rows.filter(x => x !== r).map(x => x[0]), pair:r }), ...(i < 2 ? [{ type:"fade", ru:r[0], en:r[1], hide:0 }] : [])])]; };
+Object.assign(ACT, {
+  life: el => start("", SITUATIONS[el.dataset.n].title, situation(SITUATIONS[el.dataset.n]), { mark:"life-" + el.dataset.n }),
+  shelfread: el => start("", READS[el.dataset.n].title, BUILD.read(READS[el.dataset.n]), { mark:"shelf-" + el.dataset.n }),
+});
+const opened = (list, met) => list.map((s, n) => [s, n]).filter(([s]) => s.after <= met + 1);
+
 /* ---------- Listen along ---------- */
 let slow = false, veiled = true;
-const tracks = () => STOPS.flatMap((s, i) => !stopDone(i) ? [] : [...(s.read ? [{ type:"radio", title:s.read.title, where:s.en, lines:s.read.lines }] : []), { type:"radio", title:s.scene.goal, where:s.en, lines:s.scene.turns.flatMap(t => { const o = t.opts.find(o => o[4]); return [t.say, [o[0], o[1]], [o[2], o[3]]]; }) }]).reverse();
+const tracks = () => STOPS.flatMap((s, i) => !stopDone(i) ? [] : [...(s.read ? [{ type:"radio", title:s.read.title, where:s.en, lines:s.read.lines }] : []), { type:"radio", title:s.scene.goal, where:s.en, lines:s.scene.turns.flatMap(t => { const o = t.opts.find(o => o[4]); return [t.say, [o[0], o[1]], [o[2], o[3]]]; }) }]).reverse().concat(READS.flatMap((r, n) => S.done["shelf-" + n] ? [{ type:"radio", title:r.title, where:r.kind, lines:r.lines }] : []));
 KEYS.radio = "Numbers play a line, Enter skips to the next recording.";
 VIEW.radio = s => `<h2 class="title" tabindex="-1">${s.title}</h2><p class="soft">${s.where}. Listen first, then check the words. Tap a line for its English.</p><div class="dials"><button class="cta" data-act="replay">Play</button><button class="cta second" data-act="veil" aria-pressed="${!veiled}">${veiled ? "Show the words" : "Hide the words"}</button><button class="cta second" data-act="slow" aria-pressed="${slow}">${slow ? "Normal speed" : "Slower"}</button></div><div class="${veiled ? "veil" : ""}" id="veil">${readLines(s.lines)}</div>`;
 AFTER.radio = () => { $("#foot").innerHTML = `<button class="cta second" data-act="next">Next recording</button>`; ACT.replay(); };
@@ -240,9 +250,12 @@ let corner = "review";
 const CORNERS = {
   review:["Words"],
   pictures:["Pictures", () => drawn(lastRead())],
-  drills:["Drills", () => { const met = lastRead(), decks = Object.entries(DRILLS).filter(([d]) => met > 5 && deckItems(d).length > 7), talks = TALKS.map((x, n) => [...x, n]).filter(x => x[3] <= met);
+  drills:["Drills", () => { const met = lastRead(), decks = Object.entries(DRILLS).filter(([d]) => met > 5 && deckItems(d).length > 7);
     return grid("Use whole sentences", met < 0 ? "Finish the first station and its lines appear here too." : "Everything here comes from stations you've finished.", [...(met < 0 ? [] : [card("gaps", "Fill the gap", "Real lines from the journey with a word missing"), card("mistakes", "Right or wrong", "Find the sentence with a mistake in it"), card("fades", "From memory", "Say a sentence while its words disappear"), card("split", "Where words begin", "Hear a line and find its words"), card("radio", "Listen along", "Every scene and story, one after another")]), card("ears", "Twin sounds", "Hear the difference between two close words")])
-      + grid("Grammar drills", "New sentences each time, built from the endings you've met.", decks.map(([d, { title }]) => card("drill", title, "12 questions", `data-k="${d}"`)))
+      + grid("Grammar drills", "New sentences each time, built from the endings you've met.", decks.map(([d, { title }]) => card("drill", title, "12 questions", `data-k="${d}"`))); }],
+  talk:["Talk", () => { const met = lastRead(), life = opened(SITUATIONS, met), shelf = opened(READS, met), talks = TALKS.map((x, n) => [...x, n]).filter(x => x[3] <= met), later = list => list.length < SITUATIONS.length ? " More open as you travel." : "";
+    return (life.length ? grid("Everyday situations", "Learn four lines, then use them." + later(life), life.map(([s, n]) => card("life", s.title, S.done["life-" + n] ? "Done" : `With ${CAST[s.who][1]}`, `data-n="${n}"`))) : `<p class="soft">Everyday situations and short texts open here from station ${1 + Math.min(...SITUATIONS.map(s => s.after))}.</p>`)
+      + grid("The reading shelf", "Messages, recipes, notices and a folk tale. Tap a line for its English.", shelf.map(([r, n]) => card("shelfread", r.title, S.done["shelf-" + n] ? "Read" : r.kind, `data-n="${n}"`)))
       + (ask ? grid("Conversations", "Say what you like. Claude answers in character and corrects your Russian. This uses your Claude plan.", talks.map(([who, title, , , n]) => card("talk", title, `With ${CAST[who][1]}`, `data-n="${n}"`))) : ""); }],
   skills:["Checks", () => grid("Check your level", "These follow this course. They aren't official exams: the whole line covers A2 and starts on B1.", [...[1, 2, 3, 4].map(l => { const c = S.checks[l]?.[0]; return card("exam", LEVELS[l], c ? `${c >= PASS ? "Passed" : "Best so far"}, ${c}%` : `20 questions, ${PASS}% to pass`, `data-n="${l}"`); }), card("place", "Find my level", "Tells you which station to start from")])
     + grid("Handwriting", "Russians write by hand in joined letters, and several look nothing like print. Trace them, then read them.", HAND.map(([l], n) => card("hand", `<span class="cursive" lang="ru">${l}</span>`, S.done["hand-" + n] ? "Done" : `<span lang="ru">${l}</span>`, `data-n="${n}"`))) + elsewhere()],

@@ -69,6 +69,73 @@ const inEnglish = (en, noun, s) => { s = s.replace("*s", plural(noun)).replace("
 // За го'родом means “out of town”, so the city skips that sentence.
 const inCase = many => NOUNS.flatMap(({ en, kind, f }) => FRAMES.filter(r => r[1].includes(kind) && (!many || r[4] && f.length > 6) && !(en === "city" && r[2][0] === "З")).map(([c, , q, one, more, why, from]) =>
   [q, f[c + many], [...new Set(f.slice(many, many + 6))].filter(x => x !== f[c + many]), inEnglish(en, en, many ? more : one), why, from]));
+// Seven decks written by hand: one choice of meaning at a time, with only one answer that fits.
+const ASPECT = [
+  ["Я всегда' _ биле'т на вокза'ле.", "покупа'ю", ["куплю'", "купи'ла"], "I always buy my ticket at the station.", "Always, so the verb for a habit.", 11], ["За'втра я _ биле'т.", "куплю'", ["покупа'л", "купи'ла"], "I'll buy a ticket tomorrow.", "One finished action in the future.", 11],
+  ["Он весь день _ письмо'.", "писа'л", ["написа'л", "напи'шет"], "He was writing the letter all day.", "All day shows the time it took, not the result.", 11], ["Он уже' _ письмо'. Вот оно'!", "написа'л", ["писа'л", "пи'шет"], "He's written the letter. Here it is!", "The letter is finished, so the verb for a result.", 11],
+  ["Она' ча'сто _ кни'ги.", "чита'ет", ["прочита'ет", "прочита'ла"], "She often reads books.", "Often means a habit.", 16], ["Она' уже' _ э'ту кни'гу и зна'ет коне'ц.", "прочита'ла", ["чита'ет", "чита'ла"], "She's finished this book and knows the ending.", "She got to the end.", 14],
+  ["Что вы _ вчера' ве'чером?", "де'лали", ["сде'лали", "сде'лаете"], "What were you doing last night?", "You're asking how the time was spent.", 11], ["Я ещё не зна'ю, что он _.", "ска'жет", ["говори'л", "говори'ть"], "I don't know yet what he'll say.", "One thing he'll say, still to come.", 11],
+  ["Мы до'лго _ по'езд.", "жда'ли", ["подожда'ли", "подождём"], "We waited for the train for a long time.", "До'лго goes with the verb for a process.", 12], ["Ка'ждый день он _ пи'сьма.", "отправля'ет", ["отпра'вит", "отпра'вил"], "He sends letters every day.", "Every day means a habit.", 15],
+  ["Он наконе'ц _ письмо'!", "получи'л", ["получа'ет", "получа'л"], "He's got the letter at last!", "Наконе'ц points at the result.", 15], ["Она' начала' _ пе'сню.", "петь", ["спеть", "споёт"], "She began to sing a song.", "After начала' only the verb for a process works.", 26],
+  ["Не _ о'кна, хо'лодно!", "открыва'й", ["откро'й", "откры'ть"], "Don't open the window, it's cold!", "Не with a command takes the verb for a process.", 28], ["Я хочу' _ э'ту кни'гу до за'втра.", "прочита'ть", ["чита'ть", "чита'ю"], "I want to finish this book by tomorrow.", "Until the end, by a date: a result.", 14],
+  ["Они' ка'ждый год _ сюда'.", "приезжа'ют", ["прие'дут", "прие'хали"], "They come here every year.", "Every year means a habit.", 16], ["Он _ два часа', но так и не написа'л.", "писа'л", ["написа'л", "напи'шет"], "He wrote for two hours but never finished.", "Time spent, with no result.", 24],
+];
+const MOTION = [
+  ["Я сейча'с _ домо'й пешко'м.", "иду'", ["хожу'", "е'ду"], "I'm walking home now.", "On foot, right now, one way.", 16], ["Он ка'ждый день _ в библиоте'ку.", "хо'дит", ["идёт", "иди'те"], "He goes to the library every day.", "There and back, again and again.", 19],
+  ["Смотри', авто'бус _!", "идёт", ["хо'дит", "ходи'ть"], "Look, the bus is coming!", "Right now, in one direction. Buses идут, too.", 16], ["Мы _ на по'езде в Москву'. Уже' ночь.", "е'дем", ["идём", "хо'дим"], "We're on a train to Moscow. It's night already.", "By transport, and on the way now.", 16],
+  ["Ка'ждую зи'му они' _ на о'зеро.", "е'здят", ["е'дут", "идёт"], "They go to the lake every winter.", "By transport, there and back, every year.", 28], ["Вчера' мы _ в теа'тр.", "ходи'ли", ["идём", "хо'дим"], "We went to the theatre yesterday.", "There and back, already finished.", 16],
+  ["Он _ из до'ма в во'семь.", "вы'шел", ["вошёл", "пришёл"], "He left the house at eight.", "Вы- means out.", 21], ["Она' _ в ко'мнату и се'ла.", "вошла'", ["вы'шла", "ушла'"], "She came into the room and sat down.", "В- means in.", 24],
+  ["Го'сти уже' _. До'ма ти'хо.", "ушли'", ["пришли'", "вошли'"], "The guests have left. It's quiet at home.", "У- means they're gone.", 22], ["Кто'-то _. Откро'й дверь!", "пришёл", ["ушёл", "вы'шел"], "Someone's here. Open the door!", "При- means arriving.", 31],
+  ["Он _ к окну' и посмотре'л на мо'ре.", "подошёл", ["отошёл", "вы'шел"], "He went up to the window and looked at the sea.", "Под- with к means getting close.", 32], ["Когда' мы _ в Каза'нь, шёл дождь.", "прие'хали", ["уе'хали", "пое'хали"], "When we arrived in Kazan, it was raining.", "При- means arriving, е'хать is by transport.", 22],
+  ["Она' _ в друго'й го'род и живёт там.", "перее'хала", ["вы'шла", "пришла'"], "She moved to another city and lives there.", "Пере- means from one place to another.", 21], ["Он _ су'мку в руке'.", "несёт", ["везёт", "ведёт"], "He's carrying a bag in his hand.", "In your hands, on foot: нести'.", 33],
+  ["По'езд _ пассажи'ров на мо'ре.", "везёт", ["несёт", "ведёт"], "The train's taking passengers to the sea.", "Transport carries: везти'.", 38], ["Э'та доро'га _ к мо'рю.", "ведёт", ["везёт", "несёт"], "This road leads to the sea.", "Roads lead somewhere, too: вести'.", 37],
+];
+const COUNTING = [
+  ["У меня' оди'н _.", "биле'т", ["биле'та", "биле'тов"], "I have one ticket.", "Оди'н is followed by the plain form.", 5], ["У меня' два _.", "биле'та", ["биле'т", "биле'тов"], "I have two tickets.", "Два, три and четы'ре take the genitive singular.", 5],
+  ["У нас пять _.", "биле'тов", ["биле'т", "биле'та"], "We have five tickets.", "From пять on, the genitive plural.", 8], ["Э'то сто'ит сто _.", "рубле'й", ["рубль", "рубля'"], "This costs a hundred roubles.", "Сто works like пять.", 6],
+  ["Три _, пожа'луйста.", "пирожка'", ["пирожо'к", "пирожко'в"], "Three pies, please.", "Три takes the genitive singular.", 6], ["Два'дцать _ — э'то до'рого.", "ты'сяч", ["ты'сяча", "ты'сячи"], "Twenty thousand is expensive.", "Два'дцать works like пять.", 18],
+  ["Мы жда'ли две _.", "мину'ты", ["мину'та", "мину'т"], "We waited two minutes.", "Две for a she-word, then the genitive singular.", 16], ["По'езд бу'дет че'рез де'сять _.", "мину'т", ["мину'ты", "мину'та"], "The train will be here in ten minutes.", "Де'сять takes the genitive plural.", 16],
+  ["Ему' два'дцать оди'н _.", "год", ["го'да", "лет"], "He's twenty-one.", "Only the last word counts: оди'н год.", 20], ["Ей три'дцать два _.", "го'да", ["год", "лет"], "She's thirty-two.", "The last word is два, so го'да.", 20],
+  ["Ему' со'рок _.", "лет", ["го'да", "год"], "He's forty.", "Лет is the genitive plural of год here.", 20], ["Здесь мно'го _.", "госте'й", ["гость", "го'сти"], "There are lots of guests here.", "Мно'го takes the genitive plural.", 22],
+  ["Он жил там шесть _.", "ме'сяцев", ["ме'сяца", "ме'сяц"], "He lived there for six months.", "Шесть takes the genitive plural.", 45], ["У неё _ сестры'.", "две", ["два", "дво'е"], "She has two sisters.", "Two is две before a she-word.", 8],
+  ["Сейча'с четы'ре _.", "часа'", ["час", "часо'в"], "It's four o'clock.", "Четы'ре takes the genitive singular.", 20], ["Уже' семь _.", "часо'в", ["часа'", "час"], "It's seven o'clock already.", "Семь takes the genitive plural.", 20],
+];
+const JOINING = [
+  ["Я не иду' гуля'ть, _ идёт дождь.", "потому' что", ["поэ'тому", "хотя'"], "I'm not going for a walk because it's raining.", "The reason comes after потому' что.", 37], ["Идёт дождь, _ мы до'ма.", "поэ'тому", ["потому' что", "хотя'"], "It's raining, so we're at home.", "The result comes after поэ'тому.", 37],
+  ["_ бы'ло хо'лодно, мы купа'лись.", "хотя'", ["поэ'тому", "что'бы"], "Although it was cold, we went swimming.", "Хотя' is for something you wouldn't expect.", 37], ["Я учу'сь, _ говори'ть по-ру'сски.", "что'бы", ["потому' что", "поэ'тому"], "I'm studying in order to speak Russian.", "Что'бы with an infinitive gives the aim.", 26],
+  ["_ бу'дет тепло', мы пое'дем на о'зеро.", "е'сли", ["что'бы", "хотя'"], "If it's warm, we'll go to the lake.", "Е'сли with the future in both halves.", 28], ["Я не зна'ю, придёт _ он.", "ли", ["е'сли", "что"], "I don't know whether he'll come.", "Whether is ли, straight after the word you're asking about.", 27],
+  ["Он хо'чет, _ мы помогли' ему'.", "что'бы", ["что", "е'сли"], "He wants us to help him.", "Wanting someone else to act takes что'бы and the past form.", 26], ["Он сказа'л, _ прие'дет за'втра.", "что", ["что'бы", "е'сли"], "He said he'll come tomorrow.", "Passing on a fact takes что.", 27],
+  ["Э'то друг, _ живёт в Каза'ни.", "кото'рый", ["кото'рая", "кото'рого"], "This is a friend who lives in Kazan.", "Кото'рый agrees with друг and does the living.", 23], ["Вот кни'га, _ я чита'ю.", "кото'рую", ["кото'рая", "кото'рой"], "Here's the book I'm reading.", "I'm reading it, so accusative.", 23],
+  ["Подожди', _ я не приду'.", "пока'", ["е'сли", "что'бы"], "Wait until I come.", "Until is пока' … не.", 37], ["Мы оста'лись до'ма _ дождя'.", "из-за", ["благодаря'", "для"], "We stayed at home because of the rain.", "И'з-за blames something, and takes the genitive.", 37],
+  ["Э'то не ко'фе, _ чай.", "а", ["и", "и'ли"], "This isn't coffee, it's tea.", "А swaps one thing for another.", 2], ["Чай _ ко'фе? Что вы хоти'те?", "и'ли", ["а", "но"], "Tea or coffee? What would you like?", "И'ли offers a choice.", 7],
+  ["Я хочу' пойти', _ у меня' нет вре'мени.", "но", ["и", "и'ли"], "I want to go, but I have no time.", "Но for something in the way.", 29], ["_ бы у него' бы'ли де'ньги, он купи'л бы дом.", "е'сли", ["когда'", "что"], "If he had the money, he'd buy a house.", "An imagined situation: е'сли бы.", 36],
+];
+const ASKING = [
+  ["_ вы живёте? — В Москве'.", "где", ["куда'", "отку'да"], "“Where do you live?” “In Moscow.”", "Где asks about a place you're in.", 9], ["_ вы идёте? — На вокза'л.", "куда'", ["где", "отку'да"], "“Where are you going?” “To the station.”", "Куда' asks about a direction.", 9],
+  ["_ вы? — Из А'нглии.", "отку'да", ["куда'", "где"], "“Where are you from?” “From England.”", "Отку'да asks where something comes from.", 3], ["_ э'то сто'ит? — Сто рубле'й.", "ско'лько", ["како'й", "когда'"], "“How much is this?” “A hundred roubles.”", "Ско'лько asks for a number.", 5],
+  ["_ э'то су'мка? — Моя'.", "чья", ["чей", "кто"], "“Whose bag is this?” “Mine.”", "Чья goes with a she-word.", 4], ["_ э'то чемода'н? — Мой.", "чей", ["чья", "како'й"], "“Whose suitcase is this?” “Mine.”", "Чей goes with a he-word.", 4],
+  ["_ ты не спишь? — Я чита'ю.", "почему'", ["когда'", "куда'"], "“Why aren't you asleep?” “I'm reading.”", "Почему' asks for a reason.", 19], ["С _ вы говори'ли? — С бра'том.", "кем", ["кто", "кого'"], "“Who were you talking to?” “My brother.”", "С takes the instrumental, and кто becomes кем.", 13],
+  ["О _ вы ду'маете? — О рабо'те.", "чём", ["что", "чем"], "“What are you thinking about?” “Work.”", "О takes the prepositional, and что becomes чём.", 16], ["_ ты звони'шь? — Ма'ме.", "кому'", ["кого'", "кто"], "“Who are you ringing?” “Mum.”", "Ringing someone takes the dative.", 12],
+  ["_ вы ждёте? — Сестру'.", "кого'", ["кто", "кому'"], "“Who are you waiting for?” “My sister.”", "A person you wait for is accusative.", 10], ["_ нет до'ма? — Па'пы.", "кого'", ["кто", "кем"], "“Who isn't at home?” “Dad.”", "Нет takes the genitive.", 8],
+  ["_ сего'дня день? — Среда'.", "како'й", ["како'е", "кака'я"], "“What day is it today?” “Wednesday.”", "День is a he-word.", 10], ["_ сего'дня число'? — Пя'тое.", "како'е", ["како'й", "кака'я"], "“What's the date today?” “The fifth.”", "Число' is an it-word.", 20],
+];
+const COMMANDS = [
+  ["Ма'ма, _ мне, пожа'луйста!", "помоги'", ["помо'чь", "помо'жет"], "Mum, help me, please!", "One person you call ты.", 13], ["Извини'те, _, где вокза'л?", "скажи'те", ["скажи'", "ска'жет"], "Excuse me, could you tell me where the station is?", "A stranger, so the ending -те.", 11],
+  ["Ле'на, _ сюда'!", "иди'", ["иди'те", "идёт"], "Lena, come here!", "Lena is a friend: no -те.", 14], ["Друзья', _ меня'!", "подожди'те", ["подожди'", "подожду'"], "Wait for me, friends!", "Several people, so -те.", 19],
+  ["Бори'с, _ э'то письмо'.", "прочита'й", ["прочита'йте", "прочита'л"], "Boris, read this letter.", "One friend, one letter to finish.", 11], ["_ на чай!", "приходи'те", ["прихо'дит", "приходи'ть"], "Come over for tea!", "An invitation uses the verb for a process.", 21],
+  ["Не _, всё бу'дет хорошо'.", "волну'йтесь", ["волнова'ться", "волну'ется"], "Don't worry, everything will be fine.", "The polite command keeps its -сь.", 28], ["_ мне за'втра.", "позвони'", ["позвони'ть", "позвони'л"], "Ring me tomorrow.", "One call: позвони'ть makes позвони'.", 19],
+  ["Не _ биле'т!", "забу'дь", ["забы'ть", "забы'л"], "Don't forget your ticket!", "Забу'дь is a warning not to let it happen.", 24], ["_, пожа'луйста, дверь.", "закро'йте", ["закры'ть", "закры'ли"], "Close the door, please.", "Закры'ть makes закро'йте.", 28],
+  ["_ вме'сте!", "пойдём", ["пойти'", "пошёл"], "Let's go together!", "Let's is simply the мы form.", 29], ["_ говори'ть по-ру'сски.", "дава'йте", ["дать", "даёт"], "Let's speak Russian.", "Дава'йте with an infinitive means “let's”.", 24],
+];
+const PASTS = [
+  ["Ле'на _ в Ки'рове.", "жила'", ["жил", "жи'ли"], "Lena lived in Kirov.", "Ле'на is she, so -ла.", 10], ["Бори'с _ чай.", "пил", ["пила'", "пи'ли"], "Boris was drinking tea.", "He takes no ending.", 10],
+  ["Друзья' _ в кафе'.", "бы'ли", ["был", "была'"], "The friends were at the café.", "Several people, so -ли.", 28], ["Письмо' _ в кни'ге.", "бы'ло", ["был", "была'"], "The letter was in the book.", "Письмо' is an it-word, so -ло.", 10],
+  ["Ни'на _ письмо'.", "написа'ла", ["написа'л", "написа'ли"], "Nina wrote the letter.", "She, so -ла.", 11], ["Он _ на вокза'л.", "шёл", ["шла", "шли"], "He was walking to the station.", "Идти' has its own past: шёл, шла, шли.", 10],
+  ["Она' _ домо'й.", "пришла'", ["пришёл", "пришли'"], "She came home.", "The past of прийти' for she is пришла'.", 21], ["Они' не _ прийти'.", "смогли'", ["смог", "смогла'"], "They couldn't come.", "Смочь in the past: смог, смогла', смогли'.", 28],
+  ["Он _ мне цветы'.", "принёс", ["принесла'", "принесли'"], "He brought me flowers.", "Принести' loses its -л for he.", 33], ["Мы _ в семь часо'в.", "встре'тились", ["встре'тился", "встре'титься"], "We met at seven.", "Several people, and -сь after a vowel.", 26],
+  ["Она' _ в университе'те.", "учи'лась", ["учи'лся", "учи'лись"], "She studied at university.", "She: -ла, and then -сь after a vowel.", 19], ["Вчера' _ хо'лодно.", "бы'ло", ["была'", "был"], "It was cold yesterday.", "Weather has no subject, so the past is бы'ло.", 12],
+  ["Мне _ мно'го рабо'тать.", "пришло'сь", ["пришёл", "пришла'"], "I had to work a lot.", "No subject, so the it-form: пришло'сь.", 36], ["Конце'рт _ в во'семь.", "начался'", ["начала'сь", "начало'сь"], "The concert started at eight.", "Конце'рт is a he-word, so -лся.", 27],
+];
 // Each deck lists [sentence with a gap, the answer, wrong answers, English, why, station that teaches it].
 const DRILLS = {
   cases: { title:"Cases, one thing", items:inCase(0) },
@@ -83,6 +150,13 @@ const DRILLS = {
     return FRAMES.filter(r => r[1].includes(n.kind)).flatMap(([c, , q, one, more, , ]) => [0, 6].filter(m => !m || more).map(m => { const set = OLD[m ? "p" : g].split(" "), a = c === 3 && name === "friend" ? set[1] : set[c], bad = [...new Set([...set, ...OLD.m.split(" "), ...OLD.f.split(" ")])].filter(x => x !== a);
       return [q.replace("_", `_ ${n.f[c + m]}`), a, bad, inEnglish(name, `old ${name}`, m ? more : one.replace(/\ba \*/, "an *")), "The adjective takes the same case and number as its noun.", m ? 22 : 17]; })); }) },
   little: { title:"In, to, from, under", items:LITTLE },
+  asking: { title:"Ask the right question", items:ASKING },
+  counting: { title:"One, two, five of them", items:COUNTING },
+  pasts: { title:"He did, she did, they did", items:PASTS },
+  aspect: { title:"Doing it or getting it done", items:ASPECT },
+  motion: { title:"Coming, going, carrying", items:MOTION },
+  commands: { title:"Ask someone to do it", items:COMMANDS },
+  joining: { title:"Because, so, although", items:JOINING },
 };
 // The drill words' own forms get word cards too, unless the glossary already describes them.
 const learnForms = (lemma, forms, tags) => { const base = find(lemma), all = {}; forms.forEach((f, i) => (all[f] ??= []).push(tags[i])); for (const f in all) if (f !== base.lemma && !FORMS.has(f)) FORMS.set(f, { ...base, say:f, tag:all[f].join("/") }); };
