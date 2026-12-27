@@ -10,6 +10,7 @@ const A = vm.runInContext(code + "\n;({STOPS,CAST,UI,ART,WORDS,key,tokens,lat,ab
 
 const letters = A.STOPS.flatMap(s => s.letters || []).map(l => l[0]);
 assert.equal(new Set(letters).size, 33); assert.equal(letters.length, 33);
+assert.ok(A.STOPS.every(s => s.fills.every(f => new Set([f[1], ...f[2]]).size > 2)), "a question with a single wrong answer gives itself away");
 assert.equal(A.COURSE.size, [...A.STOPS, ...A.TRIPS].flatMap(s => s.words).length, "a word appears twice");
 assert.equal(new Set([...A.WORDS.values()].map(w => w[1])).size, A.WORDS.size, "two words have the same English");
 
@@ -38,7 +39,7 @@ for (const s of A.STOPS) {
 assert.ok(!JSON.stringify(A.STOPS).includes('\\"'), "straight quotes would break the buttons");
 assert.deepEqual(problems, []);
 
-for (const [ru, want] of [["приве'т", "privét"], ["хорошо'", "kharashó"], ["хлеб", "khlep"], ["пожа'луйста", "pazhálusta"], ["я ещё", "ya yeshcho"], ["семья'", "semyá"], ["кра'сный", "krásny"], ["немно'го", "nemnóga"], ["Москва'", "maskvá"], ["мне нра'вится", "mne nrávitsa"], ["по'езд", "póyest"], ["вокза'л", "vagzál"], ["счёт", "shchot"], ["вчера'", "fcherá"], ["мужчи'на", "mushchína"], ["пра'здник", "práznik"], ["что'бы", "shtóby"], ["два'дцать", "dvátsat"]]) assert.equal(A.lat(ru), want);
+for (const [ru, want] of [["приве'т", "privét"], ["хорошо'", "kharashó"], ["хлеб", "khlep"], ["что'-то", "shtó-ta"], ["кого'-нибудь", "kavó-nibut"], ["вокза'ле", "vagzále"], ["сда'ча", "zdácha"], ["ску'чно", "skúshna"], ["пожа'луйста", "pazhálusta"], ["я ещё", "ya yeshcho"], ["семья'", "semyá"], ["кра'сный", "krásny"], ["немно'го", "nemnóga"], ["Москва'", "maskvá"], ["мне нра'вится", "mne nrávitsa"], ["по'езд", "póyest"], ["вокза'л", "vagzál"], ["счёт", "shchot"], ["вчера'", "fcherá"], ["мужчи'на", "mushchína"], ["пра'здник", "práznik"], ["что'бы", "shtóby"], ["два'дцать", "dvátsat"]]) assert.equal(A.lat(ru), want);
 
 // Every screen of every lesson renders, and so does each tab.
 // Every speaker button must have its recording.

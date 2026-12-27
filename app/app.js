@@ -2,21 +2,21 @@
 const marks = s => s.replace(/([а-яё])'/gi, (_, v) => `<u${v === v.toLowerCase() ? "" : ' class="up"'}>${v}</u>`);
 const R = s => `<span lang="ru">${marks(s)}</span>`;
 // The same, with every word the glossary knows as a button that opens its card.
-const T = s => `<span lang="ru">${s.replace(/[а-яё][а-яё'-]*/gi, w => find(w) ? `<button class="tap" data-act="gloss" data-w="${w}">${marks(w)}</button>` : marks(w))}</span>`;
+const T = s => `<span lang="ru">${s.replace(/([«„(]*)([а-яё][а-яё'-]*)([»”).,!?…:;]*)/gi, (_, a, w, z) => { const b = find(w) ? `<button class="tap" data-act="gloss" data-w="${w}">${marks(w)}</button>` : marks(w); return a || z ? `<span class="nb">${a}${b}${z}</span>` : b; })}</span>`;
 const tokens = s => key(s).split(/\s+/).filter(Boolean);
 const isRu = s => !/[a-z]/i.test(s);
 
 const SOUND = { а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ё:"yo",ж:"zh",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"kh",ц:"ts",ч:"ch",ш:"sh",щ:"shch",ъ:"",ы:"y",ь:"",э:"e",ю:"yu",я:"ya" };
-const IRREGULAR = { что:"shto", сегодня:"sevódnya", его:"yevó", всего:"vsevó", ничего:"nichevó", здравствуйте:"zdrástvuyte", пожалуйста:"pazhálusta", конечно:"kanéshna", солнце:"sóntse", дождь:"dosht", поезд:"póyest", вокзал:"vagzál", счёт:"shchot", сделать:"zdélat", всё:"fsyo" };
+const IRREGULAR = { что:"shto", сегодня:"sevódnya", его:"yevó", всего:"vsevó", ничего:"nichevó", здравствуйте:"zdrástvuyte", пожалуйста:"pazhálusta", конечно:"kanéshna", солнце:"sóntse", дождь:"dosht", поезд:"póyest", скучно:"skúshna", счёт:"shchot", всё:"fsyo" };
 const QUIET = { б:"п", в:"ф", г:"к", д:"т", ж:"ш", з:"с" };
 const latWord = w => {
   const k = plain(w).toLowerCase();
   if (IRREGULAR[k]) return IRREGULAR[k];
   let s = w.toLowerCase();
-  if (!/^(не)?много$|^дорого$/.test(k)) s = s.replace(/([ое]'?)г(о'?)$/, "$1в$2");
+  if (!/^(не)?много$|^дорого$/.test(k)) s = s.replace(/([ое]'?)г(о'?)(?=$|-)/, "$1в$2");
   if (k.length > 2) s = s.replace(/[бвгджз](?=ь?$)/, c => QUIET[c]);
   s = s.replace(/ть?ся$/, "ца").replace(/ый$/, "ы");
-  s = s.replace(/[сзж]ч/g, "щ").replace(/вств/, "ств").replace(/здн/, "зн").replace(/^что(?='?б)/, "што").replace(/[бвгджз](?=ь?[пфктшсхцчщ])/g, c => QUIET[c]).replace(/([ёя]'?)кк/, "$1хк").replace(/тц/, "ц");
+  s = s.replace(/[сзж]ч/g, "щ").replace(/вств/, "ств").replace(/здн/, "зн").replace(/^(ни)?что/, "$1што").replace(/^вокза/, "вагза").replace(/^с(?=[бгд])/, "з").replace(/[бвгджз](?=ь?[пфктшсхцчщ])/g, c => QUIET[c]).replace(/([ёя]'?)кк/, "$1хк").replace(/тц/, "ц");
   const single = (k.match(/[аеёиоуыэюя]/g) || []).length < 2;
   let out = "";
   for (let i = 0; i < s.length; i++) {
@@ -160,7 +160,7 @@ const AWARDS = [
   ["Punch 7 tickets in a row", bestStreak, 7, "aurora"],
   ["Make 50 words stick for a week", () => Object.values(S.words).filter(w => w[0] > 2).length, 50],
   ["Learn 100 words", () => Object.keys(S.words).length, 100],
-  ["Pass the halfway station", () => readCount(), 8],
+  ["Finish 8 stations", () => readCount(), 8],
   ["Punch 30 tickets in a row", bestStreak, 30],
   ["Deliver the letter", () => doneIn(0), HOME],
   ["Learn 300 words", () => Object.keys(S.words).length, 300],
@@ -277,7 +277,7 @@ function show() {
   $("#nav").hidden = !!run;
   if (run) return step();
   const n = waitingWords(), at = Object.keys(TABS).indexOf(tab);
-  $("#nav").innerHTML = `<b class="brand" aria-hidden="true">Pismo</b><i class="mark" style="--from:${lastTab};--at:${at}"></i>` + Object.entries(TABS).map(([k, d]) => { const [en, ru, after] = UI[k] || ["Progress"];
+  $("#nav").innerHTML = `<b class="brand" aria-hidden="true">Pismo</b><i class="mark" style="--from:${lastTab};--at:${at}"></i>` + Object.entries(TABS).map(([k, d]) => { const [en, ru, after] = UI[k];
     return `<button data-act="tab" data-tab="${k}" title="${en}" ${k === tab ? 'aria-current="page"' : ""}>${icon(d)}<span>${ru && stopDone(after) ? `<span lang="ru">${plain(ru)}</span><span class="sr"> (${en})</span>` : en}</span>${k === "practice" && n ? `<i class="badge">${n}<span class="sr"> due</span></i>` : ""}</button>`; }).join("");
   lastTab = at;
   ({ journey, letter, practice, book, progress })[tab]();
@@ -291,13 +291,13 @@ const award = ([name, at, goal, view], fresh) => { const n = Math.min(at(), goal
   return `<li class="${got ? "got" : ""}"><span class="medal">${got ? TICK : ""}</span><span><b>${name}</b><small>${got ? (view ? `${SKIES[view]} ${fresh ? "is now a window view" : "unlocked"}` : "Done") : `${n} of ${goal}${view ? `, unlocks ${SKIES[view].toLowerCase()}` : ""}`}</small>${got ? "" : `<span class="bar"><i style="--was:0%;width:${n / goal * 100}%"></i></span>`}</span></li>`; };
 function progress() {
   const read = readCount(), stats = [[streak(), "days in a row"], [learnedCount(), `of ${COURSE.size} words learned`], [read, `of ${STOPS.length} stations finished`], [Object.keys(S.words).filter(k => mem(k, "make")[0] > 1).length, "words you can write"]];
-  main.innerHTML = `<div class="wrap"><h1>Your progress</h1>
+  main.innerHTML = `<div class="wrap"><h1>Your progress</h1><button class="quiet" data-act="toSettings">Settings and backup</button>
   <div class="halves"><section class="week"><h2>This week's tickets</h2><ol>${[6, 5, 4, 3, 2, 1, 0].map(b => `<li class="${punched(b) ? "punched" : ""}"><i></i><small>${b ? new Date(Date.now() - b * DAY).toLocaleDateString("en", { weekday:"short" }) : "Today"}</small><span class="sr">${punched(b) ? "punched" : "not punched"}</span></li>`).join("")}</ol>${ticket()}</section>
   <dl class="stats">${stats.map(([n, l]) => `<div><dt>${l}</dt><dd>${n}</dd></div>`).join("")}</dl></div>
   <h2>Station stamps</h2><div class="stamps">${STOPS.map((s, i) => stopDone(i) ? stamp(i) : `<figure class="stamp blank"><div></div><figcaption><b>${s.en}</b><small>${s.km.toLocaleString("en")} km</small></figcaption></figure>`).join("")}</div>
   <h2>Milestones</h2><ul class="awards">${AWARDS.map(a => award(a)).join("")}</ul>
   <h2>Window view</h2><div class="skies">${Object.entries(SKIES).map(([k, l]) => `<button data-act="sky" data-k="${k}" aria-pressed="${k === sky()}" ${hasSky(k) ? "" : "disabled"}><span class="glass" data-sky="${k}"></span>${l}${hasSky(k) ? "" : `<small>Locked</small>`}</button>`).join("")}</div>
-  <h2>Settings</h2><div class="settings"><label>Your cat's name <input id="petname" type="text" maxlength="16" autocomplete="off" value="${petName()}"></label><label>Show pronunciation in Latin letters <input id="hints" type="checkbox" ${hints ? "checked" : ""}></label>
+  <h2 id="settings">Settings</h2><div class="settings"><label>Your cat's name <input id="petname" type="text" maxlength="16" autocomplete="off" value="${petName()}"></label><label>Show pronunciation in Latin letters <input id="hints" type="checkbox" ${hints ? "checked" : ""}></label>
   ${phone ? `<label>Daily reminder <input id="remind" type="time" value="${parseTime()}"></label>` : ""}<p class="soft">${syncState}</p></div>
   <h2>Back up or move your progress</h2><p class="soft">Copy the code, send it to yourself and add it on the other device. Adding a code never erases anything.</p><div class="backup"><button class="cta second" data-act="backup">Copy my code</button><textarea id="code" rows="3" spellcheck="false" autocomplete="off" aria-label="Progress code" placeholder="Paste a code here"></textarea><button class="cta second" data-act="restore">Add this code</button></div>
   <details class="credits"><summary><b>Photo credits</b></summary><p class="soft">Photos from Wikimedia Commons, cropped to a square. Each name opens the original page, with its licence.</p><ul>${Object.values(PHOTOS).map(([title, by, licence, url]) => `<li><a href="${url}" target="_blank" rel="noopener">${title}</a>${by ? `, ${by}` : ""}, ${licence}</li>`).join("")}</ul></details></div>`;
@@ -307,7 +307,7 @@ const minutes = (i, l) => l === "scene" ? 3 : Math.max(2, Math.round(BUILD[l](ST
 function journey() {
   const now = current(), i = now ? now[0] : STOPS.length - 1, s = STOPS[i], fresh = !Object.keys(S.done).length;
   const legs = legsOf(i), about = now && `Part ${legs.indexOf(now[1]) + 1} of ${legs.length}, about ${minutes(...now)} minutes`, busy = now && waitingWords() > BUSY, read = lastRead(), part = partOf(i), end = STOPS[PARTS[part][1] - 1].km.toLocaleString("en"), learned = Object.keys(S.words).length, left = held();
-  const rows = STOPS.map((s, n) => `${n && level(n) === level(n - 1) && n !== SOUTH ? "" : `<li class="grade"><b>${LEVELS[level(n)]}</b><small>${["", "Moscow to Vladivostok with Nina's letter", "The way back, collecting Pavel's answers", n < SOUTH ? "The last stretch, to the wedding" : "South to the sea, after your own suitcase", "One week to fill an album, from the sea to Moscow"][level(n)]}</small></li>`}<li class="${stopDone(n) ? "done" : n === i ? "now" : ""}"><details name="stop" ${n === i ? "open" : ""}><summary><span class="stopdot"></span><span><b>${R(s.ru)}</b><small>${s.en}. ${s.topic}</small></span><small>${s.km.toLocaleString("en")} km</small></summary>
+  const rows = STOPS.map((s, n) => `${n && level(n) === level(n - 1) && n !== SOUTH ? "" : `<li class="grade"><b>${LEVELS[level(n)]}</b><small>${["", "Moscow to Vladivostok with Nina's letter", "The way back, collecting Pavel's answers", n < SOUTH ? "The last stretch, to the wedding" : "South to the sea, after your own suitcase", "One week to fill an album, from the sea to Moscow"][level(n)]}</small></li>`}<li class="${stopDone(n) ? "done" : n === i ? "now" : ""}"><details name="stop" ${n === i ? "open" : ""}><summary><span class="stopdot"></span><span><b>${R(s.ru)}</b><small>${s.en}. ${inline(s.topic)}</small></span><small>${s.km.toLocaleString("en")} km</small></summary>
     <div class="legs">${legsOf(n).map(l => `<button data-act="leg" data-i="${n}" data-l="${l}" ${now && n === i && l === now[1] ? "data-next" : ""}>${LEGS[l]}${legDone(n, l) ? TICK + '<span class="sr">done</span>' : ""}</button>`).join("")}</div></details></li>`);
   main.innerHTML = `<div class="home"><section class="carriage"><div class="view">${landscape(i)}<p class="petsay" id="petsay" role="status">${chat(fresh ? CHAT[0] : due().length ? ["Слова' ждут!","Your words are waiting!"] : CHAT[Math.random() * CHAT.length | 0])}</p><button class="pet" data-act="pet" aria-label="${petName()} the cat. Tap to hear him.">${dog("happy")}</button></div>
     <h1>${R(s.ru)}</h1><p class="soft">${s.en}, ${s.km.toLocaleString("en")} of ${end} km ${["", "home", "to the sea", "back to Moscow"][part]}</p>
@@ -315,7 +315,7 @@ function journey() {
       : i === HOME && legs.every(l => !legDone(i, l)) ? "Over tea, Pavel admits something. He did answer Nina, once a year for fifteen years. He had no address, so the letters are waiting at fifteen post offices on the way back west. The wedding is in St Petersburg. Bring them all."
       : i === SOUTH && now && legs.every(l => !legDone(i, l)) ? "The morning after the wedding, Nina and Pavel leave for the Black Sea. You open your suitcase and find Pavel's shirts and a locked box. Yours is on its way to Sochi, so you're going after it."
       : i === ALBUM && now && legs.every(l => !legDone(i, l)) ? "Rita calls. Tamara, who helped you onto your very first train, retires on Saturday. Her friends want to give her an album of photographs, but nearly every photograph has the same problem: Tamara took it. You have a week."
-      : now ? s.topic + "." : "The album is full and Tamara has her window seat. Keep your Russian fresh with a session, or ride any part of the line again."}</p>
+      : now ? inline(s.topic) + "." : "The album is full and Tamara has her window seat. Keep your Russian fresh with a session, or ride any part of the line again."}</p>
     ${left ? `<button class="cta" data-act="resume">Carry on: ${left.title}, ${Math.min(left.i + 1, left.total)} of ${left.total}</button>` : ""}
     ${busy ? `<button class="cta ${left ? "second" : ""}" data-act="daily">Review first, about ${Math.ceil(sessionSize() / 4)} minutes</button><p class="soft catchup">${waitingWords()} words are waiting. They stick better if you catch up before adding more.</p>` : ""}
     ${now ? `<button class="cta ${busy || left ? "second" : ""}" data-act="leg" data-i="${i}" data-l="${now[1]}">${fresh ? "Read your first Russian word" : t("next")}<small>${fresh ? "" : `${LEGS[now[1]]}. `}${about}</small></button>${fresh ? `<button class="quiet wide" data-act="place">I already know some Russian</button>` : ""}` : ""}
@@ -348,7 +348,7 @@ function practice() {
     ${corners()}<div id="corner">${corner === "review" ? `
     ${stopDone(2) ? `<h2>Side trips</h2><p class="soft">Everyday words the story doesn't stop for. Take them in any order${TRIPS.some(s => s.after > lastRead() + 1) ? ", and more open as you travel" : ""}.</p><div class="trips">${TRIPS.map((s, n) => { if (s.after > lastRead() + 1) return ""; const got = s.words.filter(w => S.words[key(w[0])]).length; return `<button data-act="trip" data-n="${n}"><b>${s.title}</b><small>${got === s.words.length ? "All learned" : `${got} of ${s.words.length} words`}</small></button>`; }).join("")}</div>` : ""}
     <h2>What you can do with them</h2><ul class="plan skills">${skills.map(([l, c]) => `<li><span>${l}</span><i style="width:${c / all.length * 100}%"></i><b>${c} of ${all.length}</b></li>`).join("")}</ul><p class="soft">Reading a word, catching it by ear and writing it are three different skills, so each is tracked on its own. Writing a word correctly also counts for the other two. A word counts once you've got it right on two separate days.</p>
-    <div class="halves"><section><h2>When they come back</h2><ul class="plan">${plan.slice(0, 6).map(([d, c]) => `<li><span>${inDays(d)}</span><i style="width:${c / most * 100}%"></i><b>${c}</b></li>`).join("")}</ul><p class="soft">Each time you get a word right it waits longer: 1, 3, 7, 16, 35, then 90 days.</p></section>
+    <div class="halves"><section><h2>Reviews coming up</h2><ul class="plan">${plan.slice(0, 6).map(([d, c]) => `<li><span>${inDays(d)}</span><i style="width:${c / most * 100}%"></i><b>${c}</b></li>`).join("")}</ul><p class="soft">Each time you get a word right it waits longer: 1, 3, 7, 16, 35, then 90 days. Reading, hearing and writing a word are reviewed separately, so one word can count three times.</p></section>
     ${weak.length ? `<section><h2>Still new to you</h2><div class="rows">${weak.map(wordRow).join("")}</div></section>` : ""}</div>` : CORNERS[corner][1]()}</div></div>`;
 }
 
@@ -360,18 +360,22 @@ function book() {
   main.innerHTML = `<div class="wrap book"><h1>Phrasebook</h1><input class="search" id="search" type="search" placeholder="Search Russian or English" aria-label="Search Russian or English"><div id="found"></div>
   <div id="shelves"><div class="switch">${Object.entries(SHELVES).map(([k, l]) => `<button data-act="shelf" data-k="${k}" aria-pressed="${k === shelf}">${l}</button>`).join("")}</div>
   ${shelf === "letters" ? `<div class="abc">${STOPS.flatMap(s => s.letters || []).map(([l, , ex]) => `<button data-act="say" data-ru="${l}"><b lang="ru">${l}${"ЬЪ".includes(l) ? "" : l.toLowerCase()}</b><small>${ex}</small></button>`).join("")}</div>`
-  : shelf === "words" ? (own().length ? `<h2>My own words</h2><div class="rows cols">${own().map(wordRow).join("")}</div>` : `<p class="soft">Tap any word in a text, a scene or a letter to look it up. The ones you add appear here.</p>`) + STOPS.map(s => `<h2>${s.en}</h2><div class="rows cols">${s.words.map(wordRow).join("")}</div>`).join("") + TRIPS.map(s => `<h2>${s.title}</h2><div class="rows cols">${s.words.map(wordRow).join("")}</div>`).join("")
-  : shelf === "tables" ? TABLES.map(([title, about, heads, rows]) => `<h2>${title}</h2><p class="soft">${inline(about)}</p><div class="tablebox" tabindex="0" role="region" aria-label="${title}"><table><thead><tr>${heads.map(h => `<th scope="col">${inline(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(([h, ...cells]) => `<tr><th scope="row">${inline(h)}</th>${cells.map(c => `<td>${c.replace(/[А-Яа-яёЁ][а-яё'А-ЯЁ-]*/g, T)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`).join("")
-  : STOPS.map(s => `<details><summary><span><b>${s.note.title}</b><small>${s.en}. ${s.topic}</small></span></summary><div class="in">${note(s)}<h3>Phrases</h3><div class="rows cols">${s.builds.map(wordRow).join("")}</div></div></details>`).join("")}</div></div>`;
+  : shelf === "words" ? (own().length ? `<h2>My own words</h2><div class="rows cols">${own().map(wordRow).join("")}</div>` : `<p class="soft">Tap any word in a text, a scene or a letter to look it up. The ones you add appear here.</p>`) + [...STOPS.map((s, i) => [s, s.en, i === (current() || [0])[0]]), ...TRIPS.map(s => [s, s.title])].map(([s, name, open]) => `<details ${open ? "open" : ""}><summary><span><b>${name}</b><small>${s.words.filter(w => S.words[key(w[0])]).length} of ${s.words.length} words learned</small></span></summary><div class="in"><div class="rows cols">${s.words.map(wordRow).join("")}</div></div></details>`).join("")
+  : shelf === "tables" ? TABLES.map(chart).join("")
+  : STOPS.map(grammar).join("")}</div></div>`;
 }
+const chart = ([title, about, heads, rows]) => `<h2>${title}</h2><p class="soft">${inline(about)}</p><div class="tablebox" tabindex="0" role="region" aria-label="${title}"><table><thead><tr>${heads.map(h => `<th scope="col">${inline(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(([h, ...cells]) => `<tr><th scope="row">${inline(h)}</th>${cells.map(c => `<td>${c.replace(/[А-Яа-яёЁ][а-яё'А-ЯЁ-]*/g, T)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+const grammar = s => `<details><summary><span><b>${s.note.title}</b><small>${s.en}. ${inline(s.topic)}</small></span></summary><div class="in">${note(s)}<h3>Phrases</h3><div class="rows cols">${s.builds.map(wordRow).join("")}</div></div></details>`;
 const parseTime = () => { try { return localStorage.getItem("pismo-remind") || "19:00"; } catch { return "19:00"; } };
 const note = s => `${s.note.text.map(p => `<p>${p.replace(/[А-Яа-яёЁ][а-яё'А-ЯЁ-]*/g, R)}</p>`).join("")}<div class="rows">${s.note.rows.map(([ru, en]) => row(ru, en)).join("")}</div>`;
 function search(q) {
-  q = q.trim().toLowerCase();
+  const ye = s => s.replace(/ё/g, "е"), letters = s => [...s].map(c => SOUND[c] ?? c).join("").replace(/kh/g, "h"); // е typed for ё, and Russian typed letter by letter: spasibo, horosho
+  q = ye(q.trim().toLowerCase());
   $("#shelves").hidden = !!q;
   const flat = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  const hits = !q ? [] : [...STOPS.flatMap(s => [...s.words, ...s.builds]), ...TRIPS.flatMap(s => [...s.words, ...s.note.rows]), ...own()].filter(([ru, en]) => key(ru).includes(q) || en.toLowerCase().includes(q) || flat(lat(ru)).includes(q));
-  $("#found").innerHTML = !q ? "" : hits.length ? `<div class="rows cols">${hits.map(wordRow).join("")}</div>` : "<p>No match in this course. Try a shorter word.</p>";
+  const hits = !q ? [] : [...STOPS.flatMap(s => [...s.words, ...s.builds]), ...TRIPS.flatMap(s => [...s.words, ...s.note.rows]), ...own()].filter(([ru, en]) => ye(key(ru)).includes(q) || en.toLowerCase().includes(q) || flat(lat(ru)).includes(q) || letters(key(ru)).includes(q.replace(/kh/g, "h")));
+  const about = (...s) => q.length > 3 && s.join(" ").toLowerCase().includes(q), rules = !q ? "" : TABLES.filter(t => about(t[0], ...t[3].map(r => r[0]))).map(chart).join("") + STOPS.filter(s => about(s.note.title, s.topic)).map(grammar).join("");
+  $("#found").innerHTML = !q ? "" : hits.length ? `<div class="rows cols">${hits.map(wordRow).join("")}</div>${rules}` : rules || "<p>No match in this course. Try a shorter word.</p>";
 }
 
 /* ---------- Lessons ---------- */
@@ -422,7 +426,7 @@ const BUILD = {
   letters: s => { const { groups, read } = BLENDS[STOPS.indexOf(s)], named = l => s.letters.find(x => x[0] === l), soFar = [];
     return groups.flatMap(({ l, tip, join, words }) => { const c = [...l].map(named); soFar.push(...words); const [a, b] = shuffle(words), rest = w => others(w, soFar).map(o => o[0]);
       return [{ type:"letters", c }, ...shuffle(c.filter(x => !FRIENDS.includes(x[0]))).map(x => pick({ q:"Which sound does this letter make?", big:x[0], a:x[2], w:[TRAPS[x[0]], ...others([0, x[2]], s.letters.map(y => [0, y[2]])).map(o => o[1]).filter(o => o !== TRAPS[x[0]])].slice(0, 2), pair:[x[0], x[2]] })),
-        ...(tip ? [{ type:"note", s:{ note:tip } }] : []), { type:"join", w:join }, pick({ q:"Which one reads like this?", big:lat(a[0]), a:a[0], w:rest(a), pair:a }), ...(c.length > 2 ? [pick({ q:"What do you hear?", hear:b[0], a:b[0], w:rest(b), twin:true, pair:b })] : [])]; })
+        ...(tip ? [{ type:"note", s:{ note:tip } }] : []), { type:"join", w:join }, pick({ q:"Which one reads like this?", reads:true, big:lat(a[0]), a:a[0], w:rest(a), pair:a }), ...(c.length > 2 ? [pick({ q:"What do you hear?", hear:b[0], a:b[0], w:rest(b), twin:true, pair:b })] : [])]; })
       .concat(some(read, 3).map(w => pick({ q:"Read it aloud. What is it?", big:w[0], a:w[1], w:others(w, read).slice(0, 2).map(o => o[1]), pair:w, nohint:true }))); },
   // Four new words, then two questions on them before the next four, and one more question on every word at the end.
   words: (s, at = STOPS.indexOf(s)) => [...chunk(s.words, 4).flatMap((c, n, all) => { const pool = all.slice(0, n + 1).flat(), [a, b] = shuffle(c); return [{ type:"meet", c }, ...(c.length > 1 ? [{ type:"match", c }] : []), ...(pool.length > 3 ? [listen(a, pool), ...(b ? [naming(b, pool)] : [])] : [])]; }), ...mixed(s.words, s.words, at), ...(at ? shuffle(s.words.filter(canStress)).slice(0, 2).map(stress) : [])],
@@ -482,14 +486,14 @@ const VIEW = {
   stress: s => `${H("Which vowel is the strong one?")}<div class="stage"><div class="ask">${sayBtn(s.w[0])}${sayBtn(s.w[0], "mini", .65)}</div><p class="big stressed" lang="ru">${[...s.w[0].matchAll(/([а-яё])('?)/gi)].map(([, c, strong]) => /[аеиоуыэюя]/i.test(c) ? `<button data-act="stress" data-ok="${strong ? 1 : ""}">${c}</button>` : c).join("")}</p><p class="lat">${s.w[1]}</p></div>`,
   change: s => { const { word, en, forms } = s.c, [form, q, tr, why] = forms[s.at], all = forms.map(f => plain(f[0]).toLowerCase()); let n = 0; while (all.every(f => f[n] && f[n] === all[0][n])) n++;
     const ending = f => { let raw = 0, seen = 0; while (seen < n) if (f[raw++] !== "'") seen++; if (f[raw] === "'") raw++; return R(f.slice(0, raw)) + (f.length > raw ? `<mark>${R(f.slice(raw))}</mark>` : ""); };
-    return `${H(`One word, ${new Set(all).size} forms: ${R(word)}, ${en}`)}<div class="stage"><p class="big long">${q.split("_").map(x => R(x)).join(ending(form))}</p><p class="lat">${tr}</p><p>${why}</p>${sayBtn(q.replace("_", form))}</div><div class="opts grid">${forms.map((f, i) => `<button class="opt ${i === s.at ? "sel" : ""}" data-act="form" data-n="${i}" aria-pressed="${i === s.at}">${ending(f[0])}</button>`).join("")}</div>`; },
+    return `${H(`One word, ${new Set(all).size} forms: ${R(word)}, ${en}`)}<div class="stage"><p class="big long">${q.split("_").map(x => R(x)).join(ending(form))}</p><p class="lat">${tr}</p><p>${inline(why)}</p>${sayBtn(q.replace("_", form))}</div><div class="opts grid">${forms.map((f, i) => `<button class="opt ${i === s.at ? "sel" : ""}" data-act="form" data-n="${i}" aria-pressed="${i === s.at}">${ending(f[0])}</button>`).join("")}</div>`; },
   aloud: s => `${H("Say this in Russian, out loud.")}<div class="stage"><p class="big long">${s.en}</p><p class="big long" id="model" hidden>${R(s.ru)}</p></div>`,
   read: ({ s }) => `<h2 class="title" tabindex="-1">${s.read.title}</h2><button class="quiet" data-act="all">Listen to all of it</button><p class="soft">Tap a line for its English, or one word to look it up.</p>${readLines(s.read.lines)}`,
   build: s => { s.out = []; return `${H("Build this sentence.")}<div class="stage"><p class="big long">${s.en}</p></div><div class="tiles answer" id="answer" aria-label="Your sentence"></div><div class="tiles" id="bank">${s.tiles.map((w, i) => `<button data-act="tile" data-n="${i}" lang="ru">${w}</button>`).join("")}</div>`; },
   note: ({ s }) => `<h2 class="title" tabindex="-1">${s.note.title}</h2>${note(s)}`,
   scene: s => { const turn = s.s.scene.turns[s.turn], who = turn?.who || s.s.scene.who;
     return `${H(s.s.scene.goal)}<div class="who">${face(who)}<p><b>${CAST[who][1]}</b> <span class="soft">${R(CAST[who][0])}</span><br>${s.turn || s.log.length ? "" : s.s.scene.set}</p></div>
-      <div class="chat" aria-live="polite">${s.log.map(([ru, en, me]) => `<div class="bub ${me ? "me" : ""}"><b>${T(ru)}</b><small>${en}</small></div>`).join("")}
+      <div class="chat" aria-live="polite">${s.log.map(([ru, en, me]) => `<div class="bub ${me ? "me" : ""}"><b>${T(ru)}</b><small>${en}</small>${me ? `<button data-act="say" data-ru="${ru}">${EAR}Listen</button>` : ""}</div>`).join("")}
       ${s.wait ? "" : `<div class="bub"><b>${T(turn.say[0])}</b><small id="meaning" hidden>${turn.say[1]}</small><button data-act="say" data-ru="${turn.say[0]}">${EAR}Listen</button><button data-act="meaning">Translate</button></div>`}</div>
       ${s.wait ? "" : `<div class="opts" id="replies">${s.order.map(i => `<button class="opt ${s.tried.includes(i) ? "gone" : ""}" ${s.tried.includes(i) ? "disabled" : ""} data-act="reply" data-n="${i}">${R(turn.opts[i][0])}</button>`).join("")}</div>`}`; },
 };
@@ -504,12 +508,12 @@ const AFTER = {
   build: () => $("#foot").innerHTML = `<button class="cta" id="check" data-act="check" disabled>${t("check")}</button>`,
   scene: s => { s.wait ? $("#foot").innerHTML = cont() : $("#foot").hidden = true;
     if (run.i && !s.log.length) speak(s.s.scene.turns[0].say[0]);
-    if (s.log.length) (s.wait ? $("#foot") : $("#replies")).scrollIntoView({ block:"end" }); },
+    if (s.wait) main.scrollTop = main.scrollHeight; else if (s.log.length) $("#replies").scrollIntoView({ block:"end" }); },
 };
 const newTurn = s => { s.order = shuffle(s.s.scene.turns[s.turn].opts.map((_, i) => i)); s.tried = []; };
 
 // What the wrong answer really was, so two things that got mixed up are told apart.
-const mistaken = (s, got) => { const letter = STOPS.flatMap(x => x.letters || []).find(l => l[2] === got); if (letter) return `“${got}” is ${letter[0]}.`;
+const mistaken = (s, got) => { if (s.reads) return `${cap(got)} reads “${lat(got)}”.`; const letter = STOPS.flatMap(x => x.letters || []).find(l => l[2] === got); if (letter) return `“${got}” is ${letter[0]}.`;
   const ru = s.pics || isRu(got), w = ru ? WORDS.get(key(got)) : [...WORDS.values()].find(w => w[1] === got);
   return !w ? "" : ru ? `${cap(w[0])} means “${w[1]}”.` : `“${got}” is ${w[0]}.`; };
 // The two spellings side by side, letter against letter (edit distance), with the usual reason for each slip.
@@ -561,12 +565,14 @@ function finish() {
   const complete = id && !wasDone && stopDone(n), now = current(), changed = complete && Object.values(UI).filter(u => u[2] === n);
   const proud = id && !complete && l !== "scene" && (l === "letters" ? shuffle(BLENDS[n].read)[0] : shuffle(STOPS[n].builds)[0].slice(0, 2));
   const fresh = won().filter(a => !run.had.includes(a[0])), full = run.was < GOAL && today() >= GOAL;
+  const life = complete && opened(SITUATIONS, lastRead()).find(([, n]) => !S.done["life-" + n]), trip = complete && !life && stopDone(2) ? TRIPS.findIndex(s => s.after <= lastRead() + 1 && s.words.some(w => !S.words[key(w[0])])) : -1;
+  const aside = life ? ["life", life[1], life[0].title, `An everyday situation, with ${CAST[life[0].who][1]}`] : trip >= 0 ? ["trip", trip, TRIPS[trip].title, "A side trip with everyday words"] : complete && !now ? ["daily", 0, "Keep your Russian fresh", "Today's session"] : null;
   main.innerHTML = `<div class="wrap duo end ${complete ? "" : "part"}"><div class="cheer">${complete ? stamp(n, "new") : ""}${dog("cheer")}${complete || full || fresh.length ? scraps() : ""}</div><div>${complete
-    ? `<h1>${n === HOME - 1 ? "You delivered the letter" : n === SOUTH - 1 ? "Every letter is home" : n === ALBUM - 1 ? "You made it to the sea" : n === STOPS.length - 1 ? "The album is full" : ["A new line in the letter", "Another answer from Pavel", "A postcard from Nina", "A new page in the album"][partOf(n)]}</h1><div class="sheet">${letterLine(STOPS[n].letter)}</div>${changed.map(u => `<p>From now on, “${u[0]}” in this app says ${R(u[1])}.</p>`).join("")}${now ? `<p>Next stop: ${STOPS[now[0]].en}. ${STOPS[now[0]].topic}.</p>` : `<p>You've crossed the country twice, filled an album and learned ${learnedCount()} words. Keep them with a session a day.</p>`}`
+    ? `<h1>${n === HOME - 1 ? "You delivered the letter" : n === SOUTH - 1 ? "Every letter is home" : n === ALBUM - 1 ? "You made it to the sea" : n === STOPS.length - 1 ? "The album is full" : ["A new line in the letter", "Another answer from Pavel", "A postcard from Nina", "A new page in the album"][partOf(n)]}</h1><div class="sheet">${letterLine(STOPS[n].letter)}</div>${changed.map(u => `<p>From now on, “${u[0]}” in this app says ${R(u[1])}.</p>`).join("")}${now ? `<p>Next stop: ${STOPS[now[0]].en}. ${inline(STOPS[now[0]].topic)}.</p>` : `<p>You've crossed the country twice, filled an album and learned ${learnedCount()} words. Keep them with a session a day.</p>`}`
     : `<h1>${id ? `${LEGS[l]} done` : `${run.title} done`}</h1><p>${run.slips ? "" : "Not one mistake. "}${id ? (l === "words" ? "These words will come back for review tomorrow." : now ? `Up next: ${LEGS[now[1]].toLowerCase()} in ${STOPS[now[0]].en}.` : "You can replay any part from the route.") : `${waitingWords() || "No"} ${waitingWords() === 1 ? "word" : "words"} left to review.`}</p>${proud ? `<h2>${l === "letters" ? "You can read this now" : "You can say this now"}</h2><div class="rows">${row(...proud)}</div>` : ""}`}
     ${run.lost?.length ? `<h2>Worth another look</h2><div class="rows">${run.lost.slice(0, 4).map(p => row(...p)).join("")}</div>` : ""}
     ${ticket(run.was)}${fresh.length ? `<ul class="awards">${fresh.map(a => award(a, true)).join("")}</ul>` : ""}
-    <div class="acts">${id && now ? `<button class="cta" data-act="leg" data-i="${now[0]}" data-l="${now[1]}">${t("next")}</button>` : ""}<button class="cta second" data-act="quit">${t("finish")}</button></div></div></div>`;
+    <div class="acts">${id && now ? `<button class="cta" data-act="leg" data-i="${now[0]}" data-l="${now[1]}">${t("next")}</button>` : ""}${aside ? `<button class="cta second" data-act="${aside[0]}" data-n="${aside[1]}">${aside[2]}<small>${aside[3]}</small></button>` : ""}<button class="cta second" data-act="quit">${t("finish")}</button></div></div></div>`;
   main.scrollTop = 0;
   if (complete) speak(STOPS[n].letter[0]);
 }
@@ -686,6 +692,7 @@ const ACT = {
     row.classList.remove("now");
     if (mine !== wanted || !row.isConnected || !player.ended) return; }
     return true; },
+  toSettings: () => $("#settings").scrollIntoView({ block:"start" }),
   trip: el => { const s = TRIPS[el.dataset.n]; start("", s.title, [{ type:"note", s }, ...BUILD.words(s, 5)]); },
   ears: () => start("", "Train your ear", twins(10)),
   reply: el => {

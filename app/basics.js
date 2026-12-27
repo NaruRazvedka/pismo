@@ -4,7 +4,7 @@ const TRIPS = [
     words:[["ноль","zero"],["оди'ннадцать","eleven"],["двена'дцать","twelve"],["два'дцать","twenty"],["три'дцать","thirty"],["со'рок","forty"],["пятьдеся'т","fifty"],["шестьдеся'т","sixty"],["се'мьдесят","seventy"],["во'семьдесят","eighty"],["девяно'сто","ninety"],["две'сти","two hundred"],["три'ста","three hundred"],["пятьсо'т","five hundred"],["ты'сяча","a thousand"]] },
   { title:"Days and seasons", note:{ title:"On Friday, in summer", text:["For “on” a day, use в and the accusative, so среда' becomes в сре'ду. Tuesday is the exception: say во вто'рник.","Seasons need no “in” at all. They take the instrumental: ле'том is “in summer”. Days, months and seasons have no capital letter."], rows:[["во вто'рник","on Tuesday"],["в сре'ду","on Wednesday"],["в пя'тницу","on Friday"],["ле'том","in summer"],["зимо'й","in winter"]] },
     words:[["вто'рник","Tuesday"],["среда'","Wednesday"],["четве'рг","Thursday"],["пя'тница","Friday"],["ме'сяц","month"],["весна'","spring"],["ле'то","summer"],["о'сень","autumn"],["ра'но","early"],["по'здно","late"]] },
-  { title:"Months", note:{ title:"In January", text:["For “in” a month, use в and the prepositional: в январе'. From September to February the stress moves to the ending. From March to August it stays where it was."], rows:[["в январе'","in January"],["в ма'рте","in March"],["в а'вгусте","in August"],["в октябре'","in October"]] },
+  { title:"Months", note:{ title:"In January", text:["For “in” a month, use в and the prepositional: в январе'. From September to February the stress moves to the ending. From March to August it stays where it was.","There are eleven words to learn here. The twelfth month, май, comes up in Tobolsk."], rows:[["в январе'","in January"],["в ма'рте","in March"],["в ма'е","in May"],["в а'вгусте","in August"],["в октябре'","in October"]] },
     words:[["янва'рь","January"],["февра'ль","February"],["март","March"],["апре'ль","April"],["ию'нь","June"],["ию'ль","July"],["а'вгуст","August"],["сентя'брь","September"],["октя'брь","October"],["ноя'брь","November"],["дека'брь","December"]] },
   { title:"Verbs for every day", note:{ title:"Four that don't behave", text:["Хоте'ть, мочь, есть and пить change more than their endings. Their full forms are in the Phrasebook, under Tables."], rows:[["Я могу'. Ты мо'жешь.","I can. You can."],["Я ем. Они' едя'т.","I'm eating. They're eating."],["Я пью чай.","I'm drinking tea."],["Я ви'жу по'езд.","I can see the train."],["Я ду'маю, что да.","I think so."]] },
     words:[["быть","to be"],["мочь","to be able to"],["хоте'ть","to want"],["ви'деть","to see"],["смотре'ть","to watch, to look"],["слу'шать","to listen"],["ду'мать","to think"],["есть","to eat"],["пить","to drink"],["спать","to sleep"],["откры'ть","to open"],["закры'ть","to close"]] },
@@ -26,7 +26,7 @@ const TRIPS = [
 
 // Reference tables: [title, what it's for, column heads, rows]. The first cell of a row names it.
 const TABLES = [
-  ["Nouns: one of them", "Which ending does what. Most он, она' and оно' words follow these.", ["", "он", "она", "оно"], [
+  ["Nouns: one of them", "Which ending does what. Most он, она' and оно' words follow these. A living он word borrows the genitive for its accusative: Я ви'жу бра'та и кота'.", ["", "он", "она", "оно"], [
     ["Nominative: the subject", "биле'т", "кни'га", "письмо'"], ["Accusative: what you act on, where to", "биле'т", "кни'гу", "письмо'"], ["Genitive: of, from, without, none", "биле'та", "кни'ги", "письма'"],
     ["Dative: to or for someone", "биле'ту", "кни'ге", "письму'"], ["Instrumental: with, by", "биле'том", "кни'гой", "письмо'м"], ["Prepositional: in, on, about", "биле'те", "кни'ге", "письме'"]]],
   ["Nouns: several", "In the last three cases all words end alike.", ["", "он", "она", "оно"], [
@@ -38,6 +38,12 @@ const TABLES = [
   ["Verbs in the present", "The two big families, then six you need every day.", ["", "я", "ты", "он, она", "мы", "вы", "они"], [
     ["чита'ть", "чита'ю", "чита'ешь", "чита'ет", "чита'ем", "чита'ете", "чита'ют"], ["говори'ть", "говорю'", "говори'шь", "говори'т", "говори'м", "говори'те", "говоря'т"], ["хоте'ть", "хочу'", "хо'чешь", "хо'чет", "хоти'м", "хоти'те", "хотя'т"], ["мочь", "могу'", "мо'жешь", "мо'жет", "мо'жем", "мо'жете", "мо'гут"],
     ["есть, to eat", "ем", "ешь", "ест", "еди'м", "еди'те", "едя'т"], ["пить", "пью", "пьёшь", "пьёт", "пьём", "пьёте", "пьют"], ["идти'", "иду'", "идёшь", "идёт", "идём", "идёте", "иду'т"], ["е'хать", "е'ду", "е'дешь", "е'дет", "е'дем", "е'дете", "е'дут"]]],
+  ["Verbs in the past", "The past changes with he, she, it or they. A man says я чита'л, a woman я чита'ла. Вы always takes the они' form.", ["", "он", "она", "оно", "они"], [
+    ["чита'ть", "чита'л", "чита'ла", "чита'ло", "чита'ли"], ["быть", "был", "была'", "бы'ло", "бы'ли"], ["идти'", "шёл", "шла", "шло", "шли"], ["мочь", "мог", "могла'", "могло'", "могли'"]]],
+  ["Verbs in the future", "For a process, use бу'ду and the imperfective. For one finished result, the perfective is enough on its own.", ["", "I'll be reading", "I'll read it to the end"], [
+    ["я", "бу'ду чита'ть", "прочита'ю"], ["ты", "бу'дешь чита'ть", "прочита'ешь"], ["он, она'", "бу'дет чита'ть", "прочита'ет"], ["мы", "бу'дем чита'ть", "прочита'ем"], ["вы", "бу'дете чита'ть", "прочита'ете"], ["они'", "бу'дут чита'ть", "прочита'ют"]]],
+  ["Nouns after a number", "The last word of the number decides. 11 to 14 go with the third row.", ["", "он", "она", "оно"], [
+    ["1, 21, 31", "биле'т", "кни'га", "ме'сто"], ["2 to 4, 22 to 24", "биле'та", "кни'ги", "ме'ста"], ["5 to 20, 25 to 30", "биле'тов", "книг", "мест"]]],
   ["Little words and their cases", "Learn each one together with its case.", ["Case", "Words"], [
     ["Prepositional", "в in, на on, о about"], ["Accusative", "в into, на onto, че'рез through, про about"], ["Genitive", "у by, из out of, с off, от from, до until, без without, для for, по'сле after"], ["Dative", "к towards, по along"], ["Instrumental", "с with, над above, под under, пе'ред in front of, ме'жду between, за behind"]]],
 ];

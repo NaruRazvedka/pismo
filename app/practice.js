@@ -50,7 +50,7 @@ const gaps = n => { const from = STOPS.filter((_, i) => stopDone(i)), out = []; 
 
 /* ---------- Three ways to use a whole sentence ---------- */
 // Right or wrong: the grammar questions again, but this time nothing says which word to look at.
-const mistakes = s => s.fills.filter(([q]) => isRu(q) && !/=/.test(q)).map(([q, a, w, en, why]) => { const bad = Math.random() < .5, answers = ["It's right", "There's a mistake"]; return pick({ q:"Is this Russian right?", big:q.replace("_", bad ? w[Math.random() * w.length | 0] : a), check:true, nohint:true, a:answers[+bad], w:[answers[+!bad]], pair:[q.replace("_", a), en], en, why }); });
+const mistakes = s => s.fills.filter(([q]) => isRu(q) && !/=/.test(q)).map(([q, a, w, en, why]) => { const bad = Math.random() < .5, answers = ["It matches", "Something's wrong"]; return pick({ q:"Does the Russian match the English?", big:q.replace("_", bad ? w[Math.random() * w.length | 0] : a), check:true, nohint:true, a:answers[+bad], w:[answers[+!bad]], pair:[q.replace("_", a), en], en, why }); });
 // The same line with no spaces, as it sounds.
 const joinedLines = s => s.builds.filter(([ru]) => tokens(ru).length > 2 && plain(ru).length < 27).map(([ru, en]) => ({ type:"split", ru, en }));
 KEYS.split = "Click the first letter of each word, Enter checks.";
@@ -215,7 +215,7 @@ KEYS.talk = "Type with any keyboard: the keys follow the Russian layout shown. E
 VIEW.talk = s => { const [who] = TALKS[s.n]; return `<div class="who">${face(who)}<p><b>${CAST[who][1]}</b> <span class="soft">${R(CAST[who][0])}</span><br><small>Played by Claude. Write anything you like in Russian.</small></p></div>
   <div class="chat" aria-live="polite">${s.log.map(m => `<div class="bub ${m.me ? "me" : ""}"><b>${m.me ? R(m.ru) : T(m.ru)}</b>${m.fix ? `<small class="fix">Better: ${T(m.fix)}${m.why ? `<br>${m.why}.` : ""}</small>` : ""}${m.en ? `<details><summary>Translate</summary><small>${m.en}</small></details>` : ""}</div>`).join("")}${s.busy ? `<div class="bub soft">…</div>` : ""}</div>
   ${s.over || s.busy ? "" : `<input id="write" lang="ru" type="text" inputmode="none" maxlength="160" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your reply in Russian">${keys()}`}`; };
-AFTER.talk = s => { $("#foot").innerHTML = s.over ? cont(t("finish")) : `<button class="cta" id="check" data-act="send" disabled>Send</button>`; $("#write")?.focus({ preventScroll:true }); if (s.log.length) $("#foot").scrollIntoView({ block:"end" }); };
+AFTER.talk = s => { $("#foot").innerHTML = s.over ? cont(t("finish")) : `<button class="cta" id="check" data-act="send" disabled>Send</button>`; $("#write")?.focus({ preventScroll:true }); if (s.log.length) main.scrollTop = main.scrollHeight; };
 async function talkOn(s) {
   s.busy = true; step();
   try {
@@ -251,7 +251,7 @@ const CORNERS = {
   review:["Words"],
   pictures:["Pictures", () => drawn(lastRead())],
   drills:["Drills", () => { const met = lastRead(), decks = Object.entries(DRILLS).filter(([d]) => met > 5 && deckItems(d).length > 7);
-    return grid("Use whole sentences", met < 0 ? "Finish the first station and its lines appear here too." : "Everything here comes from stations you've finished.", [...(met < 0 ? [] : [card("gaps", "Fill the gap", "Real lines from the journey with a word missing"), card("mistakes", "Right or wrong", "Find the sentence with a mistake in it"), card("fades", "From memory", "Say a sentence while its words disappear"), card("split", "Where words begin", "Hear a line and find its words"), card("radio", "Listen along", "Every scene and story, one after another")]), card("ears", "Twin sounds", "Hear the difference between two close words")])
+    return grid("Use whole sentences", met < 0 ? "Finish the first station and its lines appear here too." : "Everything here comes from stations you've finished.", [...(met < 0 ? [] : [card("gaps", "Fill the gap", "Real lines from the journey with a word missing"), card("mistakes", "Right or wrong", "Does the Russian say what the English says?"), card("fades", "From memory", "Say a sentence while its words disappear"), card("split", "Where words begin", "Hear a line and find its words"), card("radio", "Listen along", "Every scene and story, one after another")]), card("ears", "Twin sounds", "Hear the difference between two close words")])
       + grid("Grammar drills", "New sentences each time, built from the endings you've met.", decks.map(([d, { title }]) => card("drill", title, "12 questions", `data-k="${d}"`))); }],
   talk:["Talk", () => { const met = lastRead(), life = opened(SITUATIONS, met), shelf = opened(READS, met), talks = TALKS.map((x, n) => [...x, n]).filter(x => x[3] <= met), later = list => list.length < SITUATIONS.length ? " More open as you travel." : "";
     return (life.length ? grid("Everyday situations", "Learn four lines, then use them." + later(life), life.map(([s, n]) => card("life", s.title, S.done["life-" + n] ? "Done" : `With ${CAST[s.who][1]}`, `data-n="${n}"`))) : `<p class="soft">Everyday situations and short texts open here from station ${1 + Math.min(...SITUATIONS.map(s => s.after))}.</p>`)

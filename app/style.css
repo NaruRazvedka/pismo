@@ -402,7 +402,7 @@ nav .mark::before{content:"";display:block;width:32px;height:3px;margin:auto;bor
 mark{background:none;color:var(--berrytext)}
 .sheet.hand{margin:0 0 6px;padding:18px 22px;font:500 29px/1.35 Caveat,cursive;text-align:left}
 .reading{display:grid;gap:8px;max-width:680px}.reading .row{width:100%}
-.again{margin-bottom:14px}.again summary{min-height:44px;padding:10px 0;color:var(--soft);cursor:pointer}
+.again{margin-bottom:14px}.again summary{display:block;min-height:44px;padding:10px 0;color:var(--soft);cursor:pointer}
 .route .grade{padding:20px 0 8px 40px;display:grid;gap:2px}.route .grade b{font-size:19px}.route .grade small{color:var(--soft)}
 .plan.skills li{grid-template-columns:86px 1fr 96px}
 .row.now{background:var(--line)}
@@ -419,6 +419,7 @@ mark{background:none;color:var(--berrytext)}
 
 /* Tap any word */
 .tap{display:inline;font:inherit;color:inherit;letter-spacing:inherit;text-align:inherit;text-decoration:underline dotted 1px color-mix(in srgb,currentColor 45%,#0000);text-underline-offset:.28em;border-radius:4px;touch-action:manipulation}
+.nb{white-space:nowrap}.bub.me button{color:inherit}
 .bub .tap{display:inline;min-height:0;margin:0;color:inherit;font:inherit}
 @media(hover:hover){.tap:hover{background:#d8485b55}}
 div[data-act]{cursor:pointer}
