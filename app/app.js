@@ -726,4 +726,8 @@ document.addEventListener("input", e => {
 document.addEventListener("change", e => { if (e.target.id === "petname") { S.pet = [e.target.value.trim(), Date.now()]; save(); } });
 
 // On its own web address the app installs and works offline. Claude's page needs neither.
-if (!window.claude && window.location?.protocol === "https:") navigator.serviceWorker?.register("sw.js").catch(() => {});
+if (!window.claude && window.location?.protocol === "https:" && navigator.serviceWorker) {
+  // A first visit loads everything before the worker is there, so fetch it once more for the worker to keep.
+  navigator.serviceWorker.addEventListener("controllerchange", () => [location.href, ...performance.getEntriesByType("resource").map(e => e.name)].forEach(u => fetch(u).catch(() => {})), { once:true });
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
