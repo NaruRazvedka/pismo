@@ -28,11 +28,13 @@ Without Claude there are no conversations with the characters. Everything else i
 - `basics.js`: side trips, tables and the first reading lessons.
 - `extra.js`: more side trips, everyday situations (four lines and a conversation) and the reading shelf.
 - `glossary.js`: a card for every word form.
+- `dict.txt`: the dictionary, made from OpenRussian's lists by `node dict-tools/build.mjs <folder with the CSV files>`. `dict-tools/fixes.json` holds corrections. `dictionary.js` searches it.
 - `node check.mjs` tests the content and the logic. Run it after every change.
 - `voice-tools` lists the lines (`clips.mjs`) and records them (`record.py`) with the free Silero voices.
 
 ## Credits
 
+- Dictionary words, translations and forms come from [OpenRussian.org](https://github.com/Badestrand/russian-dictionary). `app/dict.txt` is a tidied and shortened version, shared under the same licence, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - Photos come from Wikimedia Commons, cropped to a square. `app/photos.js` lists every author, licence and original page, and so does the app, under Photo credits.
 - The voices were generated with [Silero Models](https://github.com/snakers4/silero-models) (`v5_cis_base`, MIT licence).
 - The fonts are Onest, Caveat and Marck Script, loaded from Google Fonts.

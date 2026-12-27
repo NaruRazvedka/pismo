@@ -4,9 +4,9 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 const el = () => ({ innerHTML:"", hidden:false, dataset:{}, classList:{ add(){}, remove(){} }, querySelector:() => null, querySelectorAll:() => [] });
 const main = el(), other = el();
-const ctx = vm.createContext({ console, setTimeout, clearTimeout, btoa, atob, Response, Blob, TextDecoder, CompressionStream, DecompressionStream, Uint8Array, window:{}, document:{ querySelector:s => s === "#main" ? main : other, addEventListener(){} } });
-const code = ["data", "more", "south", "basics", "home", "extra", "glossary", "drills", "photos", "app", "practice", "pictures"].map(f => fs.readFileSync(new URL(`app/${f}.js`, import.meta.url), "utf8")).join("\n");
-const A = vm.runInContext(code + "\n;({STOPS,CAST,UI,ART,WORDS,key,tokens,lat,absorb,grade,S,CHAT,BUILD,bits,isRu,VIEW,newTurn,LEGS,dayKey,point,today,streak,bestStreak,won,sky,copy,legsOf,mem,due,stopDone,current,session,sessionSize,HOME,TWINS,TRIPS,TABLES,alike,others,dueAt,COURSE,FORMS,find,DRILLS,SITUATIONS,READS,situation,DRAWN,STORIES,PICS,PICTURED,PHOTOS,CLOSE,toPic,fromPic,HAND,TALKS,LINKS,drill,deckItems,cloze,linesOf,gaps,exam,block,POINTS,drawnLesson,story,handLesson,tagText,held,start,ACT,tracks,BLENDS,TRAPS,spelling,wording,mistaken,mistakes,joinedLines,packUp,unpack,again,verdict,run:()=>run,CORNERS,setCorner:k=>{corner=k;practice()},setTab:t=>{tab=t;show()}})", ctx);
+const ctx = vm.createContext({ console, setTimeout, clearTimeout, btoa, atob, Response, Blob, TextDecoder, fetch:async u => ({ ok:true, text:async () => fs.readFileSync(new URL(`app/${u}`, import.meta.url), "utf8") }), CompressionStream, DecompressionStream, Uint8Array, window:{}, document:{ querySelector:s => s === "#main" ? main : other, addEventListener(){} } });
+const code = ["data", "more", "south", "basics", "home", "extra", "glossary", "drills", "photos", "app", "practice", "dictionary", "pictures"].map(f => fs.readFileSync(new URL(`app/${f}.js`, import.meta.url), "utf8")).join("\n");
+const A = vm.runInContext(code + "\n;({dictionary,lookIn,wordForms,formTable,shortly,addable,STOPS,CAST,UI,ART,WORDS,key,tokens,lat,absorb,grade,S,CHAT,BUILD,bits,isRu,VIEW,newTurn,LEGS,dayKey,point,today,streak,bestStreak,won,sky,copy,legsOf,mem,due,stopDone,current,session,sessionSize,HOME,TWINS,TRIPS,TABLES,alike,others,dueAt,COURSE,FORMS,find,DRILLS,SITUATIONS,READS,situation,DRAWN,STORIES,PICS,PICTURED,PHOTOS,CLOSE,toPic,fromPic,HAND,TALKS,LINKS,drill,deckItems,cloze,linesOf,gaps,exam,block,POINTS,drawnLesson,story,handLesson,tagText,held,start,ACT,tracks,BLENDS,TRAPS,spelling,wording,mistaken,mistakes,joinedLines,packUp,unpack,again,verdict,run:()=>run,CORNERS,setCorner:k=>{corner=k;practice()},setTab:t=>{tab=t;show()}})", ctx);
 
 const letters = A.STOPS.flatMap(s => s.letters || []).map(l => l[0]);
 assert.equal(new Set(letters).size, 33); assert.equal(letters.length, 33);
@@ -50,6 +50,17 @@ for (const t of ["letter", "practice", "book", "progress", "journey"]) { A.setTa
 // Words that share a meaning are never offered against each other, and a review learned late in the evening is due by the next morning.
 { const who = A.WORDS.get("кто"), which = A.WORDS.get("который"); assert.ok(A.alike(who, which)); assert.equal(A.others(who, [which]).length, 0);
   const at = new Date(A.dueAt(1)), tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1); assert.equal(at.getHours(), 4); assert.equal(at.getDate(), tomorrow.getDate()); }
+
+// The dictionary: any form finds its word, both languages and Latin letters work, and an added word travels between devices but can't replace a course word or carry code.
+{ const dict = await A.dictionary(), top = q => A.lookIn(dict, q).slice(0, 5).map(e => e.k);
+  assert.ok(dict.length > 45000); assert.equal(fs.readFileSync(new URL("app/dict.txt", import.meta.url), "utf8")[0], "#");
+  for (const [q, k] of [["людеи".replace("и", "й"), "человек"], ["книгу", "книга"], ["книга", "книга"], ["шел", "идти"], ["елка", "ёлка"], ["иду", "идти"], ["лучше", "хороший"], ["book", "книга"], ["to read", "читать"], ["cat", "кошка"], ["spasibo", "спасибо"], ["khorosho", "хорошо"], ["snowflake", "снежинка"], ["был", "быть"]]) assert.ok(top(q).includes(k), `${q} should find ${k}, not ${top(q)}`);
+  assert.equal(A.lookIn(dict, "ъъъ").length, 0);
+  for (const e of dict) { assert.ok(e.ru && e.en && !/[<>&"`]/.test(e.ru + e.en), e.ru); for (const f of A.wordForms(e)) assert.ok(!f || /^[а-яё][а-яё' -]*$/i.test(f), `${e.ru}: ${f}`); assert.ok(A.WORDS.has(e.k) || A.addable(e.k, [e.ru, A.shortly(e)]), `can't add ${e.ru}: ${A.shortly(e)}`); }
+  const w = { снежинка:["снежи'нка", "snowflake"] }, one = { done:{}, words:{ снежинка:[1, 5, 5] }, mine:w }, two = { done:{}, words:{} }; assert.ok(!A.WORDS.has("снежинка"));
+  assert.equal(A.absorb(two, one), true); assert.deepEqual(JSON.stringify([two.mine, two.words]), JSON.stringify([one.mine, one.words])); assert.equal(A.absorb(two, one), false); assert.equal(A.WORDS.get("снежинка")[1], "snowflake");
+  for (const bad of [{ дом:["дом", "wrong"] }, { ох:["ох", "<img>"] }, { ох:["ах", "oh"] }, { ох:"ох" }]) assert.equal(A.absorb(two, { mine:bad }), false);
+  A.WORDS.delete("снежинка"); A.FORMS.delete("снежи'нка"); console.log(`ok: ${dict.length} words in the dictionary`); }
 
 // Two devices that sync in either order end up the same, and a merge with nothing new reports no change.
 const a = { done:{ "0-words":1 }, words:{ нет:[1, 5, 5], вот:[2, 9, 9] } }, b = { done:{ "0-note":1 }, words:{ нет:[0, 7, 7], bad:[1, 1, 1] } };

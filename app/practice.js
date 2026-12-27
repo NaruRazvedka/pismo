@@ -12,7 +12,7 @@ Object.assign(ACT, {
     const f = find(el.dataset.w), mine = S.words[f.k], box = $("#card"), tag = tagText(f.tag);
     box.innerHTML = `<div class="cardhead">${sayBtn(f.say)}<p class="big long">${R(f.say)}</p><button class="shut" data-act="shut" aria-label="Close">${icon("M6 6l12 12M18 6L6 18")}</button></div>${PICS[f.k] ? picture(f.k) : ""}
       <p class="means">${f.en}</p>${f.say !== f.lemma || tag ? `<p class="soft">${f.say !== f.lemma ? `A form of ${R(f.lemma)}${tag ? ": " : "."}` : ""}${tag ? tag + "." : ""}</p>` : ""}
-      ${f.k ? mine ? `<p class="soft">It's in your words already.</p>` : `<button class="cta second" data-act="learn" data-k="${f.k}">Add to my words</button>` : `<p class="soft">A name.</p>`}`;
+      ${f.k ? mine ? `<p class="soft">It's in your words already.</p>` : `<button class="cta second" data-act="learn" data-k="${f.k}">Add to my words</button>` : `<p class="soft">A name.</p>`}${f.k ? `<button class="quiet wide" data-act="entry" data-w="${f.lemma}">All forms and examples</button>` : ""}`;
     box.showModal();
     const known = await loadIndex().catch(() => null);
     if (!box.open || $("#card .say")?.dataset.ru !== f.say) return;

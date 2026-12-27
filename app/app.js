@@ -57,12 +57,17 @@ const SKILLS = { words:"Reading", hear:"Listening", make:"Writing" };
 // One slip on a word that had already stuck brings it back tomorrow. It doesn't start again from nothing.
 // Getting a harder skill right settles the easier reviews of the same word, or reviews would pile up faster than anyone can do them.
 const EASIER = { words:[], hear:["words"], make:["words", "hear"] };
-const S = { done:{}, words:{}, hear:{}, make:{}, days:{}, clean:{}, checks:{} };
+const BUILTIN = new Set(WORDS.keys());
+const S = { done:{}, words:{}, mine:{}, hear:{}, make:{}, days:{}, clean:{}, checks:{} };
 // Merging only ever adds, or takes the newer value, so two devices end up the same whichever order they sync in.
 // Equal times need a tie-break, or each device would keep its own copy for ever.
 const newer = (a, b, i) => !b || a[i] > b[i] || (a[i] === b[i] && String(a) > String(b));
+// Words added from the dictionary bring their own Russian and English along. They come from saved text, so they're checked before use.
+const addable = (k, w) => Array.isArray(w) && w.length === 2 && typeof w[0] === "string" && typeof w[1] === "string" && w[0].length < 50 && /^[а-яё][а-яё' -]*$/i.test(w[0]) && key(w[0]) === k && w[1] && w[1].length < 90 && !/[<>&"`]/.test(w[1]);
 const absorb = (into, from) => {
-  let changed = false;
+  let changed = false; into.mine ??= {};
+  for (const k in from?.mine || {}) { const w = from.mine[k], old = into.mine[k]; if (!addable(k, w) || BUILTIN.has(k) || old && String(old) >= String(w)) continue;
+    into.mine[k] = w; changed = true; WORDS.set(k, w); FORMS.set(w[0].toLowerCase(), { lemma:w[0], en:w[1], k, say:w[0], tag:"" }); }
   for (const k in from?.done || {}) if (!into.done[k]) { into.done[k] = 1; changed = true; }
   for (const m in SKILLS) { into[m] ??= {}; for (const k in from?.[m] || {}) {
     const w = from[m][k];
@@ -201,7 +206,7 @@ async function speak(text, rate = 1) {
   } catch (e) {
     if (mine !== wanted || e.name === "AbortError") return;
     if (voice) { const u = new SpeechSynthesisUtterance(plain(text)); u.lang = "ru-RU"; u.voice = voice; u.rate = rate * .85; return new Promise(done => { u.onend = u.onerror = () => done("spoken"); synth.speak(u); }); }
-    if (!warned && (warned = true)) toast(e.name === "NotAllowedError" ? "Tap the speaker to hear it." : "Couldn't load the recording. Check your connection.");
+    if (!warned && (warned = true)) toast(e.name === "NotAllowedError" ? "Tap the speaker to hear it." : e.message === "not recorded" ? "This word has no recording, and this device has no Russian voice." : "Couldn't load the recording. Check your connection.");
   }
 }
 let hearing = null; // the speech recogniser, while it listens
@@ -300,6 +305,7 @@ function progress() {
   <h2 id="settings">Settings</h2><div class="settings"><label>Your cat's name <input id="petname" type="text" maxlength="16" autocomplete="off" value="${petName()}"></label><label>Show pronunciation in Latin letters <input id="hints" type="checkbox" ${hints ? "checked" : ""}></label>
   ${phone ? `<label>Daily reminder <input id="remind" type="time" value="${parseTime()}"></label>` : ""}<p class="soft">${syncState}</p></div>
   <h2>Back up or move your progress</h2><p class="soft">Copy the code, send it to yourself and add it on the other device. Adding a code never erases anything.</p><div class="backup"><button class="cta second" data-act="backup">Copy my code</button><textarea id="code" rows="3" spellcheck="false" autocomplete="off" aria-label="Progress code" placeholder="Paste a code here"></textarea><button class="cta second" data-act="restore">Add this code</button></div>
+  <details class="credits"><summary><b>Dictionary credits</b></summary><p class="soft">Words, translations and forms come from <a href="https://en.openrussian.org" target="_blank" rel="noopener">OpenRussian.org</a>, a dictionary its users write together. The list was tidied and shortened for Pismo, and is shared under the same licence, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p></details>
   <details class="credits"><summary><b>Photo credits</b></summary><p class="soft">Photos from Wikimedia Commons, cropped to a square. Each name opens the original page, with its licence.</p><ul>${Object.values(PHOTOS).map(([title, by, licence, url]) => `<li><a href="${url}" target="_blank" rel="noopener">${title}</a>${by ? `, ${by}` : ""}, ${licence}</li>`).join("")}</ul></details></div>`;
 }
 
@@ -357,25 +363,27 @@ const SHELVES = { letters:"Alphabet", words:"Words", notes:"Grammar", tables:"Ta
 const inline = p => p.replace(/[А-Яа-яёЁ][а-яё'А-ЯЁ-]*/g, R);
 function book() {
   shelf ||= Object.keys(S.words).length ? "words" : "letters";
-  main.innerHTML = `<div class="wrap book"><h1>Phrasebook</h1><input class="search" id="search" type="search" placeholder="Search Russian or English" aria-label="Search Russian or English"><div id="found"></div>
+  main.innerHTML = `<div class="wrap book"><h1>Phrasebook</h1><input class="search" id="search" type="search" placeholder="Look up any word" aria-label="Look up any word, in Russian or English"><div id="found"></div><div id="looked">${LOOKUP}</div>
   <div id="shelves"><div class="switch">${Object.entries(SHELVES).map(([k, l]) => `<button data-act="shelf" data-k="${k}" aria-pressed="${k === shelf}">${l}</button>`).join("")}</div>
   ${shelf === "letters" ? `<div class="abc">${STOPS.flatMap(s => s.letters || []).map(([l, , ex]) => `<button data-act="say" data-ru="${l}"><b lang="ru">${l}${"ЬЪ".includes(l) ? "" : l.toLowerCase()}</b><small>${ex}</small></button>`).join("")}</div>`
   : shelf === "words" ? (own().length ? `<h2>My own words</h2><div class="rows cols">${own().map(wordRow).join("")}</div>` : `<p class="soft">Tap any word in a text, a scene or a letter to look it up. The ones you add appear here.</p>`) + [...STOPS.map((s, i) => [s, s.en, i === (current() || [0])[0]]), ...TRIPS.map(s => [s, s.title])].map(([s, name, open]) => `<details ${open ? "open" : ""}><summary><span><b>${name}</b><small>${s.words.filter(w => S.words[key(w[0])]).length} of ${s.words.length} words learned</small></span></summary><div class="in"><div class="rows cols">${s.words.map(wordRow).join("")}</div></div></details>`).join("")
   : shelf === "tables" ? TABLES.map(chart).join("")
   : STOPS.map(grammar).join("")}</div></div>`;
+  dictionary().catch(() => {}); // fetched now, so the first search is quick
 }
 const chart = ([title, about, heads, rows]) => `<h2>${title}</h2><p class="soft">${inline(about)}</p><div class="tablebox" tabindex="0" role="region" aria-label="${title}"><table><thead><tr>${heads.map(h => `<th scope="col">${inline(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(([h, ...cells]) => `<tr><th scope="row">${inline(h)}</th>${cells.map(c => `<td>${c.replace(/[А-Яа-яёЁ][а-яё'А-ЯЁ-]*/g, T)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 const grammar = s => `<details><summary><span><b>${s.note.title}</b><small>${s.en}. ${inline(s.topic)}</small></span></summary><div class="in">${note(s)}<h3>Phrases</h3><div class="rows cols">${s.builds.map(wordRow).join("")}</div></div></details>`;
 const parseTime = () => { try { return localStorage.getItem("pismo-remind") || "19:00"; } catch { return "19:00"; } };
 const note = s => `${s.note.text.map(p => `<p>${p.replace(/[А-Яа-яёЁ][а-яё'А-ЯЁ-]*/g, R)}</p>`).join("")}<div class="rows">${s.note.rows.map(([ru, en]) => row(ru, en)).join("")}</div>`;
 function search(q) {
-  const ye = s => s.replace(/ё/g, "е"), letters = s => [...s].map(c => SOUND[c] ?? c).join("").replace(/kh/g, "h"); // е typed for ё, and Russian typed letter by letter: spasibo, horosho
+  const letters = s => [...s].map(c => SOUND[c] ?? c).join("").replace(/kh/g, "h"); // е typed for ё, and Russian typed letter by letter: spasibo, horosho
   q = ye(q.trim().toLowerCase());
   $("#shelves").hidden = !!q;
   const flat = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const hits = !q ? [] : [...STOPS.flatMap(s => [...s.words, ...s.builds]), ...TRIPS.flatMap(s => [...s.words, ...s.note.rows]), ...own()].filter(([ru, en]) => ye(key(ru)).includes(q) || en.toLowerCase().includes(q) || flat(lat(ru)).includes(q) || letters(key(ru)).includes(q.replace(/kh/g, "h")));
   const about = (...s) => q.length > 3 && s.join(" ").toLowerCase().includes(q), rules = !q ? "" : TABLES.filter(t => about(t[0], ...t[3].map(r => r[0]))).map(chart).join("") + STOPS.filter(s => about(s.note.title, s.topic)).map(grammar).join("");
-  $("#found").innerHTML = !q ? "" : hits.length ? `<div class="rows cols">${hits.map(wordRow).join("")}</div>${rules}` : rules || "<p>No match in this course. Try a shorter word.</p>";
+  $("#found").innerHTML = !q ? "" : hits.length ? `<div class="rows cols">${hits.map(wordRow).join("")}</div>${rules}` : rules;
+  lookUp(q);
 }
 
 /* ---------- Lessons ---------- */
@@ -385,6 +393,7 @@ const reviews = n => {
   const items = candidates.filter(x => !used.has(x[0]) && used.add(x[0])).slice(0, n);
   if (items.length < n) items.push(...candidates.filter(x => !items.includes(x)).slice(0, n - items.length));
   return items.map(([k, m, box]) => { const w = WORDS.get(k);
+    if (m === "hear" && S.mine[k] && !voice) m = "make"; // no recording and no Russian voice on this device
     return m === "words" ? (box > 1 ? naming : meaning)(w, pool) : m === "hear" ? (box > 1 && canStress(w) ? stress : listen)(w, pool) : make(w, pool, box > 0 ? 99 : 0); });
 };
 // Enough questions to punch today's ticket: mostly reviews, then grammar, a word that changes, sentences and a letter line from stations already done.
