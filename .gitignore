@@ -1,0 +1,11 @@
+ios/build/
+ios/Payload/
+*.ipa
+ios/*.xcodeproj/
+.claude/
+*.zip
+*.png
+!app/*.png
+feature-ideas.md
+ios/
+.github/workflows/ipa.yml
