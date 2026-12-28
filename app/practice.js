@@ -267,7 +267,7 @@ async function talkOn(s) {
   s.busy = false; if (run?.steps[run.i] !== s) return; step();
   if (s.draft) { $("#write").value = s.draft; $("#check").disabled = false; s.draft = ""; } else sayNew(s.log.at(-1).ru);
 }
-const trouble = e => ({ rate_limited: ask?.open ? "That's all the free messages for now. Try again in a minute, or tomorrow." : "Claude needs a break. Try again in a few minutes.", bad_key:"OpenRouter didn't accept the key. Copy it again and connect once more.", no_local:"LM Studio didn't answer. Start its server on this computer, with CORS turned on and a model downloaded.", offline:"No connection. Try again when you're online." })[e?.code] || "No answer came back. Try again.";
+const trouble = e => ({ rate_limited: ask?.open ? "That's all the free messages for now. Try again in a minute, or tomorrow." : "Claude needs a break. Try again in a few minutes.", bad_key:"OpenRouter didn't accept the key. Copy it again and connect once more.", no_local:"LM Studio didn't answer. Start its server on this computer, with CORS turned on and a model downloaded. If you blocked this site from reaching your computer, allow it in the browser's site settings.", offline:"No connection. Try again when you're online." })[e?.code] || "No answer came back. Try again.";
 ACT.dictate = el => { const s = run.steps[run.i], ear = new Ear(); ear.lang = "ru-RU"; hush(); wanted++; hearing = ear; el.disabled = true; el.textContent = "Listening…";
   const back = () => { if (el.isConnected) { el.disabled = false; el.textContent = "Speak your reply"; } };
   ear.onresult = e => { if (run?.steps[run.i] !== s || !$("#write")) return; $("#write").value = e.results[0][0].transcript.slice(0, 160); $("#check").disabled = false; back(); };
