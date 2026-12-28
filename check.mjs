@@ -8,7 +8,7 @@ const ctx = vm.createContext({ console, setTimeout, clearTimeout, btoa, atob, Re
 const code = ["data", "more", "south", "basics", "home", "north", "extra", "glossary", "drills", "photos", "app", "practice", "dictionary", "reader", "partner", "pictures"].map(f => fs.readFileSync(new URL(`app/${f}.js`, import.meta.url), "utf8")).join("\n");
 // The same goes for buttons: every action needs a name of its own.
 const twice = []; ctx.twice = twice; vm.runInContext(`{ const real = Object.assign; Object.assign = (to, ...from) => { if (to?.tab && to.quit) for (const x of from) for (const k in x) if (to[k]) twice.push(k); return real(to, ...from); }; }`, ctx);
-const A = vm.runInContext(code + "\n;({keepsWords,stressed,resolve,pasted,remember,settleLine,oldLines,REQUESTS,partner,whichYou,settle,nextRepeat,refresher,dictionary,lookIn,wordForms,formTable,shortly,addable,STOPS,CAST,UI,ART,WORDS,key,tokens,lat,absorb,grade,S,CHAT,BUILD,bits,isRu,VIEW,newTurn,LEGS,dayKey,point,today,streak,bestStreak,won,sky,copy,legsOf,mem,due,stopDone,current,session,sessionSize,HOME,TWINS,TRIPS,TABLES,alike,others,dueAt,COURSE,FORMS,find,DRILLS,SITUATIONS,READS,situation,DRAWN,STORIES,PICS,PICTURED,PHOTOS,CLOSE,toPic,fromPic,HAND,TALKS,LINKS,drill,deckItems,cloze,linesOf,gaps,exam,block,POINTS,drawnLesson,story,handLesson,tagText,held,start,ACT,tracks,BLENDS,TRAPS,spelling,wording,mistaken,mistakes,joinedLines,packUp,unpack,again,verdict,run:()=>run,CORNERS,setCorner:k=>{corner=k;practice()},setTab:t=>{tab=t;show()}})", ctx);
+const A = vm.runInContext(code + "\n;({saidWhich,daysTo,inDays,keepsWords,stressed,resolve,pasted,remember,settleLine,oldLines,REQUESTS,partner,whichYou,settle,nextRepeat,refresher,dictionary,lookIn,wordForms,formTable,shortly,addable,STOPS,CAST,UI,ART,WORDS,key,tokens,lat,absorb,grade,S,CHAT,BUILD,bits,isRu,VIEW,newTurn,LEGS,dayKey,point,today,streak,bestStreak,won,sky,copy,legsOf,mem,due,stopDone,current,session,sessionSize,HOME,TWINS,TRIPS,TABLES,alike,others,dueAt,COURSE,FORMS,find,DRILLS,SITUATIONS,READS,situation,DRAWN,STORIES,PICS,PICTURED,PHOTOS,CLOSE,toPic,fromPic,HAND,TALKS,LINKS,drill,deckItems,cloze,linesOf,gaps,exam,block,POINTS,drawnLesson,story,handLesson,tagText,held,start,ACT,tracks,BLENDS,TRAPS,spelling,wording,mistaken,mistakes,joinedLines,packUp,unpack,again,verdict,run:()=>run,CORNERS,setCorner:k=>{corner=k;practice()},setTab:t=>{tab=t;show()}})", ctx);
 
 // The files share one scope, where a second function with a taken name silently replaces the first.
 { const names = [...code.matchAll(/^(?:async )?function (\w+)/gm)].map(m => m[1]); assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []); assert.deepEqual(twice, []); }
@@ -127,15 +127,17 @@ const tick = () => new Promise(r => setTimeout(r, 20));
 const cloud = { json:null, subs:[], writes:0 };
 const snapOf = () => { const json = cloud.json; return { exists:json !== null, data:() => ({ json }), metadata:{ fromCache:false } }; };
 const docRef = { get:async () => snapOf(), set:async d => { cloud.json = d.json; cloud.writes++; cloud.subs.forEach(f => f(snapOf())); }, onSnapshot:f => { cloud.subs.push(f); setTimeout(() => f(snapOf())); } };
-const device = saved => { const store = { "pismo-v1":saved }; const c = vm.createContext({ console, setTimeout, clearTimeout, localStorage:{ getItem:k => store[k] ?? null, setItem:(k, v) => { store[k] = v; } },
+const device = saved => { const store = { "pismo-v1":saved }; const c = vm.createContext({ console, setTimeout, clearTimeout, navigator:{ userAgent:"" }, store, localStorage:{ getItem:k => store[k] ?? null, setItem:(k, v) => { store[k] = v; } },
   window:{ claude:{ use:async n => ({ db:{ doc:p => { assert.equal(p, "data/users/me/progress"); return docRef; } }, user:{ id:async () => "me" } })[n] ?? null } }, document:{ querySelector:() => el(), addEventListener(){} } });
-  return vm.runInContext(code + "\n;({S,save,grade})", c); };
+  return vm.runInContext(code + "\n;({S,save,grade,keep,store})", c); };
 const phone = device(JSON.stringify({ done:{ "0-words":1 }, words:{ нет:[1, 5, 5] } })), laptop = device(JSON.stringify({ done:{ "0-note":1 }, words:{ вот:[1, 6, 6] } }));
 await tick();
 assert.deepEqual({ ...phone.S.done }, { ...laptop.S.done }); assert.deepEqual(Object.keys(phone.S.words).sort(), ["вот", "нет"]);
 laptop.S.done["0-say"] = 1; laptop.S.pet = ["Bim", 5]; laptop.S.days["2026-01-01"] = 7; laptop.S.clean["0-say"] = 1; laptop.grade("там", false); laptop.save(); await tick();
 assert.equal(phone.S.done["0-say"], 1); assert.equal(phone.S.pet[0], "Bim"); assert.equal(phone.S.days["2026-01-01"], 7); assert.equal(phone.S.clean["0-say"], 1); assert.deepEqual([...phone.S.words["там"]], [...laptop.S.words["там"]]);
 const settled = cloud.writes; await tick(); assert.equal(cloud.writes, settled, "sync keeps writing with nothing new"); assert.ok(settled < 8);
+// Two tabs on one device: the one opened first doesn't wipe out what the other has saved since.
+{ const old = JSON.parse(phone.store["pismo-v1"]); old.done["7-words"] = 1; phone.store["pismo-v1"] = JSON.stringify(old); phone.keep(); assert.equal(phone.S.done["7-words"], 1); assert.equal(JSON.parse(phone.store["pismo-v1"]).done["7-words"], 1); }
 console.log(`ok: two devices match after ${settled} cloud writes`);
 
 // Every Russian word anyone can meet has a card, with a stress mark and a tag that reads properly.
@@ -145,6 +147,9 @@ console.log(`ok: two devices match after ${settled} cloud writes`);
   const lost = new Set(), bare = new Set(); for (const x of texts) for (const w of x.match(/[а-яё][а-яё'-]*/gi) || []) { if (w !== "нибудь" && !A.find(w)) lost.add(w.toLowerCase()); if ((w.match(vowels) || []).length > 1 && !/'|ё|-|^обо$|^было$/i.test(w)) bare.add(w); }
   assert.deepEqual([[...lost], [...bare]], [[], []]);
   for (const f of A.FORMS.values()) { assert.ok(f.en, f.say); assert.ok(!/undefined/.test(A.tagText(f.tag)), f.say + " " + f.tag); } }
+// A spoken answer finds its line even with a word misheard, and an unclear one picks nothing.
+{ const lines = ["Спаси'бо, мне одного' хва'тит.", "А у меня' два стола'."], which = (...said) => A.saidWhich(said, lines); assert.equal(which("спасибо мне одного хватит"), 0); assert.equal(which("у меня 2 стола"), 1); assert.equal(which("у моря", "а у меня два стола"), 1); assert.equal(which("добрый день"), -1); assert.equal(which(""), -1); assert.equal(A.saidWhich(["да я студент"], ["Да, я студе'нт.", "Нет, я студе'нт."]), 0); }
+{ const now = new Date(), late = new Date(now).setHours(23, 59, 59, 999), next = new Date(late + 1000); assert.equal(A.inDays(A.daysTo(now - 1000)), "Now"); if (late > now) assert.equal(A.inDays(A.daysTo(late)), "Later today"); assert.equal(A.inDays(A.daysTo(next)), "Tomorrow"); }
 // Practice tools: questions have distinct options, and every screen renders.
 { const shows = st => { const h = A.VIEW[st.type](st); assert.ok(!/undefined|NaN/.test(h), st.type + h.slice(0, 400)); heard(h, st.type); if (st.pair?.[0] && A.isRu(st.pair[0])) assert.ok(st.pair[0] in voiced, `no recording: ${st.type} ${st.pair[0]}`); if (st.opts) { assert.equal(new Set(st.opts).size, st.opts.length, String(st.opts)); assert.ok(st.opts.length > 1 && st.opts.includes(st.a), JSON.stringify(st).slice(0, 200)); } };
   A.start("", "Test", [{ type:"note", s:A.STOPS[0] }]);

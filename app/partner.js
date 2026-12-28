@@ -14,7 +14,7 @@ const saved = () => { try { const p = JSON.parse(localStorage.getItem(PARTNER));
 if (!window.claude && saved()) ask = partner(saved());
 async function tryPartner(p, el) {
   const label = el.textContent; el.disabled = true; el.textContent = p.where === "local" ? "Loading the model, up to a minute…" : "Trying…";
-  try { const next = partner(p); await next([{ role:"user", content:"Answer with one Russian word: да" }]); ask = next; localStorage.setItem(PARTNER, JSON.stringify(p)); practice(); toast("Connected. Pick a conversation."); }
+  try { const next = partner(p); await next([{ role:"user", content:"Answer with one Russian word: да" }]); ask = next; localStorage.setItem(PARTNER, JSON.stringify(p)); if (el.isConnected) practice(); toast("Connected. Pick a conversation."); }
   catch (e) { if (el.isConnected) { el.disabled = false; el.textContent = label; } toast(trouble(e)); }
 }
 Object.assign(ACT, {

@@ -110,7 +110,9 @@ const grade = (k, ok, skill = "words") => {
   if (!ok || !box || when <= now) { const b = ok ? Math.min(box + 1, GAPS.length - 1) : +(box > 2); S[skill][k] = [b, dueAt(b), now]; }
   if (ok) for (const m of EASIER[skill]) grade(k, true, m);
 };
-const keep = () => { try { localStorage.setItem("pismo-v1", JSON.stringify({ ...S, hints })); stored = true; } catch { if (stored && !cloud) { syncState = "This browser won't keep your progress. Close the page and it's gone."; toast(syncState); } stored = false; } };
+// Another tab may have saved since this one read, so what's stored is merged in before it is replaced.
+const keep = () => { try { absorb(S, parse(localStorage.getItem("pismo-v1"))); localStorage.setItem("pismo-v1", JSON.stringify({ ...S, hints })); stored = true; } catch { if (stored && !cloud) { syncState = "This browser won't keep your progress. Close the page and it's gone."; toast(syncState); } stored = false; } };
+window.addEventListener?.("storage", e => { if (e.key === "pismo-v1" && absorb(S, parse(e.newValue)) && !run && tab !== "book" && tab !== "progress") show(); });
 const save = () => { keep(); push(); tellPhone(); };
 const offline = () => { syncState = stored ? "Couldn't sync just now. Progress is safe on this device." : "Your latest progress isn't saved yet. Keep this page open until it reconnects."; };
 async function push() {
@@ -216,8 +218,8 @@ async function speak(text, rate = 1) {
     if (!warned && (warned = true)) toast(e.name === "NotAllowedError" ? "Tap the speaker to hear it." : e.message === "not recorded" ? "This word has no recording, and this device has no Russian voice." : "Couldn't load the recording. Check your connection.");
   }
 }
-let hearing = null; // the speech recogniser, while it listens
-const hush = () => { player?.pause(); synth?.cancel(); if (hearing) { hearing.onresult = hearing.onerror = null; hearing.abort(); hearing = null; } };
+let hearing = null, tape = null; // the speech recogniser while it listens, the recorder while it records
+const hush = () => { player?.pause(); synth?.cancel(); if (tape?.state === "recording") tape.stop(); if (tts?.active?.()) tts.stop().catch(() => {}); const heard = hearing; hearing = null; heard?.abort(); };
 let toastTimer;
 const toast = m => { const el = $("#toast"); el.textContent = m; el.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("on"), 5000); };
 
@@ -303,7 +305,7 @@ const stamp = (i, cls = "") => `<figure class="stamp ${cls}"><div>${landscape(i)
 const award = ([name, at, goal, view], fresh) => { const n = Math.min(at(), goal), got = n >= goal;
   return `<li class="${got ? "got" : ""}"><span class="medal">${got ? TICK : ""}</span><span><b>${name}</b><small>${got ? (view ? `${SKIES[view]} ${fresh ? "is now a window view" : "unlocked"}` : "Done") : `${n} of ${goal}${view ? `, unlocks ${SKIES[view].toLowerCase()}` : ""}`}</small>${got ? "" : `<span class="bar"><i style="--was:0%;width:${n / goal * 100}%"></i></span>`}</span></li>`; };
 function progress() {
-  const read = readCount(), stats = [[streak(), "days in a row"], [learnedCount(), `of ${COURSE.size} words learned`], [read, `of ${STOPS.length} stations finished`], [Object.keys(S.words).filter(k => mem(k, "make")[0] > 1).length, "words you can write"]];
+  const read = readCount(), stats = [[streak(), `${streak() === 1 ? "day" : "days"} in a row`], [learnedCount(), `of ${COURSE.size} words learned`], [read, `of ${STOPS.length} stations finished`], [Object.keys(S.words).filter(k => mem(k, "make")[0] > 1).length, "words you can write"]];
   main.innerHTML = `<div class="wrap"><h1>Your progress</h1><button class="quiet" data-act="toSettings">Settings and backup</button>
   <div class="halves"><section class="week"><h2>This week's tickets</h2><ol>${[6, 5, 4, 3, 2, 1, 0].map(b => `<li class="${punched(b) ? "punched" : ""}"><i></i><small>${b ? new Date(Date.now() - b * DAY).toLocaleDateString("en", { weekday:"short" }) : "Today"}</small><span class="sr">${punched(b) ? "punched" : "not punched"}</span></li>`).join("")}</ol>${ticket()}</section>
   <dl class="stats">${stats.map(([n, l]) => `<div><dt>${l}</dt><dd>${n}</dd></div>`).join("")}</dl></div>
@@ -351,18 +353,17 @@ function letter() {
   ${PARTS.slice(0, now + 1).reverse().map(([from, to, title], n) => (n ? `<h2>${title}</h2>` : "") + sheet(from, to)).join("")}</div>`;
 }
 
-const daysTo = t => Math.max(0, Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / DAY));
-const inDays = d => d < 1 ? "Now" : d === 1 ? "Tomorrow" : `In ${d} days`;
+const daysTo = t => t <= Date.now() ? 0 : Math.max(.5, Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / DAY)); // .5 is later today
+const inDays = d => !d ? "Now" : d < 1 ? "Later today" : d === 1 ? "Tomorrow" : `In ${d} days`;
 // [days from now, how many reviews], soonest first
-const schedule = () => { const m = new Map(); for (const [, , , at] of memories()) { const d = Math.max(0, Math.ceil((at - Date.now()) / DAY)); m.set(d, (m.get(d) || 0) + 1); } return [...m].sort((a, b) => a[0] - b[0]); };
+const schedule = () => { const m = new Map(); for (const [, , , at] of memories()) { const d = daysTo(at); m.set(d, (m.get(d) || 0) + 1); } return [...m].sort((a, b) => a[0] - b[0]); };
 function practice() {
   const all = Object.keys(S.words), n = waitingWords(), plan = schedule(), most = Math.max(...plan.map(p => p[1]));
   const weak = all.filter(k => S.words[k][0] < 2).sort((a, b) => S.words[a][1] - S.words[b][1]).slice(0, 12).map(k => WORDS.get(k)), words = c => `${c} ${c === 1 ? "word" : "words"}`;
   const skills = Object.entries(SKILLS).map(([m, l]) => [l, all.filter(k => mem(k, m)[0] > 1).length]);
   main.innerHTML = !all.length ? `<div class="wrap duo"><div class="cheer">${dog("happy")}</div><div><h1>Your words</h1><p class="brief">Words you meet on the journey come here and return just before you'd forget them. Start with the first station.</p><button class="cta" data-act="tab" data-tab="journey">Go to the journey</button></div></div><div class="wrap">${corners("skills")}</div>`
-    : `<div class="wrap"><div class="duo"><div class="cheer">${dog(n ? "happy" : "sleep")}</div><div><h1>${n ? "Your next review" : "Nothing to review yet"}</h1><p class="brief">${n ? `12 questions, about 3 minutes. ${n > 12 ? `${words(n)} are waiting, so do it in small batches.` : `You've learned ${words(all.length)} so far.`}` : `You've learned ${words(all.length)}, and ${petName()} is having a nap. You can still practise early.`}</p>
+    : `<div class="wrap"><h1 class="sr">Practice</h1>${corners()}<div id="corner">${corner === "review" ? `<div class="duo"><div class="cheer">${dog(n ? "happy" : "sleep")}</div><div><h2>${n ? "Your next review" : "Nothing to review yet"}</h2><p class="brief">${n ? `12 questions, about 3 minutes. ${n > 12 ? `${words(n)} are waiting, so do it in small batches.` : `You've learned ${words(all.length)} so far.`}` : `You've learned ${words(all.length)}, and ${petName()} is having a nap. You can still practise early.`}</p>
     <button class="cta" data-act="practise">${n ? "Start the review" : "Practise anyway"}</button></div></div>
-    ${corners()}<div id="corner">${corner === "review" ? `
     ${stopDone(2) ? `<h2>Side trips</h2><p class="soft">Everyday words the story doesn't stop for. Take them in any order${TRIPS.some(s => s.after > lastRead() + 1) ? ", and more open as you travel" : ""}.</p><div class="trips">${TRIPS.map((s, n) => { if (s.after > lastRead() + 1) return ""; const got = s.words.filter(w => S.words[key(w[0])]).length; return `<button data-act="trip" data-n="${n}"><b>${s.title}</b><small>${got === s.words.length ? "All learned" : `${got} of ${s.words.length} words`}</small></button>`; }).join("")}</div>` : ""}
     <h2>What you can do with them</h2><ul class="plan skills">${skills.map(([l, c]) => `<li><span>${l}</span><i style="width:${c / all.length * 100}%"></i><b>${c} of ${all.length}</b></li>`).join("")}</ul><p class="soft">Reading a word, catching it by ear and writing it are three different skills, so each is tracked on its own. Writing a word correctly also counts for the other two. A word counts once you've got it right on two separate days.</p>
     <div class="halves"><section><h2>Reviews coming up</h2><ul class="plan">${plan.slice(0, 6).map(([d, c]) => `<li><span>${inDays(d)}</span><i style="width:${c / most * 100}%"></i><b>${c}</b></li>`).join("")}</ul><p class="soft">Each time you get a word right it waits longer: 1, 3, 7, 16, 35, then 90 days. Reading, hearing and writing a word are reviewed separately, so one word can count three times.</p></section>
@@ -491,7 +492,7 @@ const KB = ["йцукенгшщзхъ", "фывапролджэё", "ячсми�
 // The same keys on an English keyboard, so nobody has to install a Russian one.
 const CODES = Object.fromEntries([["KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP BracketLeft BracketRight", KB[0]], ["KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon Quote Backquote", KB[1]], ["KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period", KB[2]]].flatMap(([codes, row]) => codes.split(" ").map((c, i) => [c, row[i]])));
 const QWERTY = ["qwertyuiop[]", "asdfghjkl;'`", "zxcvbnm,."];
-const readLines = lines => `<div class="reading">${lines.map(([ru, en]) => `<div class="row" data-act="line" data-ru="${ru}"><span><b>${T(ru)}</b><small hidden>${en}</small></span>${ear(ru)}</div>`).join("")}</div>`;
+const readLines = lines => `<div class="reading">${lines.map(([ru, en]) => `<div class="row" data-act="line" data-ru="${ru}"><span><b>${T(ru)}</b><button class="sr" data-act="line">Translate</button><small hidden>${en}</small></span>${ear(ru)}</div>`).join("")}</div>`;
 const keys = () => `<div class="kb">${KB.map((row, r) => `<div>${[...row].map((c, i) => `<button data-act="type" data-c="${c}" lang="ru">${c}<i aria-hidden="true">${QWERTY[r][i]}</i></button>`).join("")}${r === 2 ? `<button data-act="type" data-c="" aria-label="Delete">⌫</button>` : ""}</div>`).join("")}<div><button class="space" data-act="type" data-c=" " aria-label="Space">space</button></div></div>`;
 // The letters taught so far, common ones only, so a spelling question never shows a letter nobody has met.
 const abc = () => { const n = run?.id ? parseInt(run.id) : lastRead() + 1, met = STOPS.slice(0, n + 1).flatMap(s => s.letters || []).map(l => l[0].toLowerCase()); return "аоеиктнрслмв".split("").filter(c => met.includes(c)); };
@@ -522,13 +523,13 @@ const VIEW = {
     return `${H(s.s.scene.goal)}<div class="who">${face(who)}<p><b>${CAST[who][1]}</b> <span class="soft">${R(CAST[who][0])}</span><br>${s.turn || s.log.length ? "" : s.s.scene.set}</p></div>
       <div class="chat" aria-live="polite">${s.log.map(([ru, en, me]) => `<div class="bub ${me ? "me" : ""}"><b>${T(ru)}</b><small>${en}</small>${me ? `<button data-act="say" data-ru="${ru}">${EAR}Listen</button>` : ""}</div>`).join("")}
       ${s.wait ? "" : `<div class="bub"><b>${T(turn.say[0])}</b><small id="meaning" hidden>${turn.say[1]}</small><button data-act="say" data-ru="${turn.say[0]}">${EAR}Listen</button><button data-act="meaning">Translate</button></div>`}</div>
-      ${s.wait ? "" : `<div class="opts" id="replies">${s.order.map(i => `<button class="opt ${s.tried.includes(i) ? "gone" : ""}" ${s.tried.includes(i) ? "disabled" : ""} data-act="reply" data-n="${i}">${R(turn.opts[i][0])}</button>`).join("")}</div>`}`; },
+      ${s.wait ? "" : `<div class="opts" id="replies">${s.order.map(i => `<button class="opt ${s.tried.includes(i) ? "gone" : ""}" ${s.tried.includes(i) ? "disabled" : ""} data-act="reply" data-n="${i}">${R(turn.opts[i][0])}</button>`).join("")}${canHear() ? `<button class="quiet wide" data-act="answer">Say your answer</button>` : ""}</div>`}`; },
 };
 const tell = m => { $("#live").textContent = m; };
 const cont = (label = t("next")) => `<button class="cta" data-act="next">${label}</button>`;
 const AFTER = {
   letters: () => $("#foot").innerHTML = cont(), meet: () => $("#foot").innerHTML = cont(), note: () => $("#foot").innerHTML = cont("Try it"), read: () => $("#foot").innerHTML = cont("Answer the questions"), change: () => $("#foot").innerHTML = cont("Try it"),
-  aloud: () => $("#foot").innerHTML = `<button class="cta" data-act="model">I've said it. Let me compare</button>${canHear() ? `<button class="cta second" data-act="listenToMe">Check my pronunciation</button>` : ""}<button class="quiet wide" data-act="next">I can't talk right now</button>`,
+  aloud: () => $("#foot").innerHTML = `<button class="cta" data-act="model">I've said it. Let me compare</button>${canHear() ? `<button class="cta second" data-act="listenToMe">Check my pronunciation</button>` : canRecord() ? `<button class="cta second" data-act="record">Record and compare</button>` : ""}<button class="quiet wide" data-act="next">I can't talk right now</button>`,
   stress: s => { $("#foot").hidden = true; speak(s.w[0]); }, write: () => { $("#foot").innerHTML = `<button class="cta" id="check" data-act="written" disabled>${t("check")}</button>`; const box = $("#write"), prompt = main.querySelector(".stage .big"); prompt.id = "write-prompt"; box.setAttribute("aria-describedby", prompt.id); box.focus({ preventScroll:true }); },
   match: () => $("#foot").hidden = true, join: () => $("#foot").hidden = true, spell: () => $("#foot").innerHTML = `<button class="cta" id="check" data-act="spelled" disabled>${t("check")}</button>`,
   pick: s => { $("#foot").hidden = true; if (s.hear) speak(s.hear); else if (s.ask && isRu(s.big)) speak(s.big); },
@@ -706,7 +707,7 @@ const ACT = {
   backup: async () => { const box = $("#code"); box.value = await packUp(); box.select(); try { await navigator.clipboard.writeText(box.value); toast("Copied. Paste it into a note or a message to yourself."); } catch { toast("The code is selected. Copy it from the box."); } },
   restore: async () => {
     let from; try { from = await unpack($("#code").value); } catch { return toast("That isn't a complete Pismo code. Copy all of it and try again."); }
-    const news = absorb(S, from); if (news) { save(); show(); } toast(news ? "Added. Your progress is up to date." : "Everything in that code is here already.");
+    const news = absorb(S, from); if (news) { save(); show(); } toast(news && !stored && !cloud ? "Added for now, but this browser won't keep it. Close the page and it's gone." : news ? "Added. Your progress is up to date." : "Everything in that code is here already.");
   },
   resume: () => { run = held(); show(); },
   model: () => { const s = run.steps[run.i]; $("#model").hidden = false; speak(s.ru); $("#foot").innerHTML = `<button class="cta" data-act="said" data-ok="1">I got it</button><button class="cta second" data-act="said">Try again later</button>`; $("#foot .cta").focus(); },
@@ -739,7 +740,7 @@ const ACT = {
   },
 };
 // Answers are kept on the device at once; the account gets them when a lesson ends or the app goes to the background.
-document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { if (hearing || tape) hush(); save(); } });
 document.addEventListener("pointerup", unlock, { once:true });
 document.addEventListener("click", e => { if (e.target.id === "card") return e.target.close(); const el = e.target.closest("[data-act]"); if (el) ACT[el.dataset.act](el); });
 const typed = c => { const box = $("#write"); if (!box || box.disabled) return; const start = box.selectionStart ?? box.value.length, end = box.selectionEnd ?? start; box.setRangeText(c, !c && start === end ? Math.max(0, start - 1) : start, end, "end"); $("#check").disabled = !box.value.trim(); };
@@ -751,7 +752,7 @@ document.addEventListener("keydown", e => {
     else if (CODES[e.code] && !/[а-яё]/i.test(e.key)) { e.preventDefault(); typed(CODES[e.code]); }
     return;
   }
-  if (e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.target.matches("input")) return;
+  if (e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.target.matches("input, textarea")) return;
   const hit = el => { if (el && !el.disabled) { e.preventDefault(); el.click(); } }, at = document.activeElement;
   if (!run) { if (e.key === "/" && $("#search")) { e.preventDefault(); $("#search").focus(); } return; }
   if (/^[1-9]$/.test(e.key)) hit(main.querySelectorAll(".opt, .frame, #bank button, .meet .row, .reading .row, .stressed button, .joined button")[e.key - 1]);

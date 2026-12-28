@@ -29,6 +29,12 @@ Inside Claude, Claude plays the characters. Anywhere else an open model, Gemma 4
 
 The course, the dictionary, the text reader and the reviews never need a model.
 
+## Speaking
+
+In a conversation, press Speak and talk. What the browser heard appears first and is sent after three seconds, unless you press something else. When the reply has been read out, the microphone opens again. In station scenes and everyday situations, “Say your answer” picks the line you say; that needs no model and no account.
+
+The browser does the listening, so it depends on which one you use. Safari on iPhone, Chrome and Edge can listen. Chrome and Edge also bring a Russian voice for the replies, and iPhones have one. Firefox, Zen and Brave can't listen: there you type, and in lessons you can record yourself and compare. Chrome and Edge send what you say to Google or Microsoft to turn it into text, and Safari may send it to Apple. Your own recordings stay on the device and aren't kept.
+
 ## Change it
 
 - `data.js`, `more.js`, `south.js`, `home.js`, `north.js`: the 60 stations. The format is explained at the top of `data.js` and `more.js`. Add new stations at the end: saved progress goes by station number.

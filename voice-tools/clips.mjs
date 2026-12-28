@@ -5,7 +5,7 @@ const chat = fs.readFileSync(src + "app.js", "utf8").match(/const CHAT = [^\n]*/
 // The drawings and picture stories sit in a file that also draws them: take the data, stub the drawing.
 const pics = fs.readFileSync(src + "pictures.js", "utf8"), part = (a, b) => pics.slice(pics.indexOf(a), pics.indexOf(b)), art = "const dome = () => '', dog = dome;" + part("const PICS", "KEYS.drawn =") + part("const STORIES", 'PICS["кот"]');
 const { BLENDS, STOPS, CHAT, TWINS, TRIPS, TABLES, DRILLS, DRAWN, STORIES, FORMS, find, SITUATIONS, READS } = vm.runInContext(code + "\n" + chat + art + ";({BLENDS,STOPS,CHAT,TWINS,TRIPS,TABLES,DRILLS,DRAWN,STORIES,FORMS,find,SITUATIONS,READS})", vm.createContext({ document:{ addEventListener() {} } }));
-const CARD = 60, DRILL = 61, DRAWING = 62, TRIP = 63, SITUATION = 120, READ = 160; // packs that belong to no station. Each side trip has its own, so a phone never waits for all of them
+const CARD = 60, DRILL = 61, DRAWING = 62, TRIP = 63, SITUATION = 120, READ = 160, TALK = 190; // packs that belong to no station. Each side trip has its own, so a phone never waits for all of them
 const extra = [];
 const seen = new Map(), add = (t, who, n) => { if (!seen.has(t)) seen.set(t, [t, who, n]); };
 STOPS.forEach((s, n) => {
@@ -31,5 +31,8 @@ const formsIn = (texts, n) => { for (const t of texts) for (const w of t.match(/
 STOPS.forEach((s, n) => formsIn([s.letter[0], ...s.builds.map(b => b[0]), ...s.note.rows.map(r => r[0]), ...s.fills.map(f => f[0] + " " + f[1]), ...(s.read?.lines || []).map(l => l[0]), ...s.scene.turns.flatMap(t => [t.say[0], ...t.opts.flatMap(o => [o[0], o[2]])])], n));
 for (const f of FORMS.values()) add(f.say, "narrator", CARD);
 CHAT.forEach(c => add(c[0], "male", 0));
+// The first line of every conversation; the rest is made up as it goes.
+const talks = fs.readFileSync(src + "practice.js", "utf8"), from = talks.indexOf("const TALKS = ["), TALKS = vm.runInNewContext(talks.slice(from, talks.indexOf("]];", from) + 3).replace("const TALKS =", "") );
+TALKS.forEach(([who, , , , [ru]]) => add(ru, who, TALK));
 fs.writeFileSync("clips.json", JSON.stringify([...seen.values(), ...extra]));
 console.log(seen.size, "clips", [...seen.keys()].join("").length, "characters", [...seen.keys()].filter(t => /[0-9a-z]/i.test(t)));

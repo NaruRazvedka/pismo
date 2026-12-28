@@ -48,10 +48,11 @@ async function lookUp(q) {
   box.innerHTML = shown.length ? `<h2>Dictionary</h2><div class="rows cols">${shown.map((e, i) => `<button data-act="entry" data-i="${i}"><span><b>${R(e.ru)}</b><small>${e.en}</small></span></button>`).join("")}</div>${all.length > 30 ? `<p class="soft">The 30 closest of ${all.length.toLocaleString("en")}. Type more letters to narrow it down.</p>` : ""}`
     : $("#found").innerHTML ? "" : "<p>No match. Try a shorter word, or another spelling.</p>";
 }
+let asked = null; // the last word asked for: a slower answer to an earlier one is dropped
 Object.assign(ACT, {
   entry: async el => {
     const box = $("#card"), w = el.dataset.w; let e = shown[el.dataset.i];
-    if (w) { const list = await dictionary().catch(() => null); if (!list) return toast("The dictionary couldn't load. Check your connection.");
+    if (w) { const open = box.open; asked = el; const list = await dictionary().catch(() => null); if (asked !== el || (open && !box.open)) return; if (!list) return toast("The dictionary couldn't load. Check your connection.");
       e = entryOf(list, w); }
     const course = WORDS.get(e.k), same = course && course[0].toLowerCase() === e.ru.toLowerCase(), lines = same ? examples(course[0]) : [], bare = x => x.replace(/^to /, ""), more = same ? senses([0, e.en]).filter(x => !senses(course).map(bare).includes(bare(x))) : [], kind = about(e), table = formTable(e), taught = FORMS.get(e.ru.toLowerCase()), part = taught?.k && taught.k !== e.k ? taught : null;
     box.innerHTML = `<div class="cardhead">${sayBtn(e.ru)}<p class="big long">${R(e.ru)}</p><button class="shut" data-act="shut" aria-label="Close">${icon("M6 6l12 12M18 6L6 18")}</button></div>
