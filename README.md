@@ -25,7 +25,7 @@ Inside Claude, progress is shared between your devices. Anywhere else it stays i
 Inside Claude, Claude plays the characters. Anywhere else an open model, Gemma 4, can do it. Open Practice, then Talk, and choose one:
 
 - **OpenRouter** runs it online for free, up to about 50 messages a day, on a phone or a computer. You need an account and a key there, but no credits: the app only asks for free models. The key stays in that browser and isn't part of your progress code.
-- **LM Studio** runs it on your own computer, offline. Download Gemma 4 E4B in it, then start its server with CORS turned on. With CORS on, any website open in your browser can use the model, so stop the server when you finish.
+- **LM Studio** runs it on your own computer, offline. Download Gemma 4 E4B in it, then start its server with CORS turned on. With CORS on, any website open in your browser can use the model, so stop the server when you finish. It answers in about 3 seconds on a laptop with a 6 GB graphics card and corrects most mistakes, but its own lines are sometimes clumsy.
 
 The course, the dictionary, the text reader and the reviews never need a model.
 
