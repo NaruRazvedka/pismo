@@ -26,7 +26,7 @@ builds:[
 ["Когда' заберём посы'лку?","When shall we pick up the parcel?",["когда посылку заберём","посылку когда заберём","посылку заберём когда","заберём посылку когда","заберём когда посылку"]]],
 scene:{who:"pavel",set:"Over tea in Vladivostok, Nina reads out the bit about Pavel's silence. He puts down his cup. Your next stop is the post office in Komsomolsk-on-Amur.",goal:"Find out where the replies went, then collect the first one for Nina.",turns:[
 {say:["А я отве'тил, Са'ша.","But I did reply, Sasha."],opts:[["А где ваш отве'т?","Where's your reply, then?","Не оди'н отве'т. Я писа'л пятна'дцать лет.","There was more than one. I wrote for fifteen years.",1],["Ещё са'хара?","More sugar?","Спаси'бо, я без са'хара. Так вот, о письме'…","Thanks, I take it without. Now, about the letter...",0]]},
-{say:["Ка'ждый год я отправля'л одно' письмо'.","Every year I posted one letter."],opts:[["Пятьдеся'т пи'сем?","So fifty letters?","Нет, пятьдеся'т лет письму' Ни'ны. А я писа'л пятна'дцать лет.","No, Nina's letter is fifty years old. I wrote for fifteen years.",0],["Пятна'дцать пи'сем? А куда'?","Fifteen letters? Where to?","А'дреса у меня' не бы'ло. Отправля'л до востре'бования.","I had no address. I sent them for collection.",1]]},
+{say:["Ка'ждый год я отправля'л одно' письмо'.","Every year I posted one letter."],opts:[["Пятьдеся'т пи'сем?","So fifty letters?","Нет, пятьдеся'т лет письму' Ни'ны. А я писа'л пятна'дцать лет.","No, Nina's letter is fifty years old. I wrote for fifteen years.",0],["Пятна'дцать пи'сем? А куда'?","Fifteen letters? Where to?","А'дреса у меня' не' было. Отправля'л до востре'бования.","I had no address. I sent them for collection.",1]]},
 {say:["Пятна'дцать городо'в. В ка'ждом по письму'. Заберёте их для Ни'ны?","Fifteen towns, one letter in each. Will you pick them up for Nina?"],opts:[["Да. Где пе'рвое?","Yes. Where's the first one?","В Комсомо'льске-на-Аму'ре.","In Komsomolsk-on-Amur.",1],["Я отпра'влю вам посы'лку.","I'll send you a parcel.","А что в ней бу'дет? Пи'сем у вас ещё нет.","What'll be in it? You haven't got the letters yet.",0]]},
 {who:"vera",say:["Здра'вствуйте. Вы за посы'лкой?","Hello. Are you here for a parcel?"],opts:[["Да, за посы'лкой от Ни'ны.","Yes, a parcel from Nina.","От Ни'ны ничего' нет. А для неё есть.","Nothing from Nina. There is something for her.",0],["Нет, за письмо'м для Ни'ны. До востре'бования.","No, a letter for Nina. For collection.","А, вы Са'ша? Ни'на уже' звони'ла. Вот ва'ше письмо'.","Oh, are you Sasha? Nina rang earlier. Here's your letter.",1]]}]},
 letter:["Ни'на, я три ра'за написа'л «Здра'вствуй».","Nina, I wrote “Hello” three times."],letterWrong:["Nina, I read your “Hello” three times.","Nina, you wrote “Hello” three times."],
@@ -423,7 +423,7 @@ change:{word:"учи'ться",en:"to study",forms:[
         [
           "Почему' Па'вел купи'л второ'й биле'т?",
           "Его' по'езд уже' ушёл.",
-          ["У Ни'ны не бы'ло биле'та.", "Его' по'езд был в пять."]
+          ["У Ни'ны не' было биле'та.", "Его' по'езд был в пять."]
         ]
       ]
     },
@@ -1293,7 +1293,7 @@ change:{word:"учи'ться",en:"to study",forms:[
         ["В по'езде я открыва'ю кни'гу, а там два письма'.", "On the train I open the book and find two letters."],
         ["Одно' от Па'вла, а второ'е от Ми'ши.", "One's from Pavel and the other's from Misha."],
         ["«Са'ша, мне уже' лу'чше. Спаси'бо за по'мощь.", "“Sasha, I'm feeling better now. Thanks for helping."],
-        ["Не забу'дь позвони'ть Ни'не. Она' звони'ла, пока' тебя' не бы'ло.", "Don't forget to ring Nina. She called while you were out."],
+        ["Не забу'дь позвони'ть Ни'не. Она' звони'ла, пока' тебя' не' было.", "Don't forget to ring Nina. She called while you were out."],
         ["Я не мог говори'ть, и телефо'н взяла' Ри'та.", "I couldn't speak, so Rita took the call."],
         ["Ни'на проси'ла привезти' все пятна'дцать пи'сем в Петербу'рг на их с Па'влом сва'дьбу.", "Nina asked you to bring all fifteen letters to St Petersburg for her wedding to Pavel."],
         ["А Ри'та спроси'ла, кто бу'дет игра'ть на сва'дьбе.", "And Rita asked who'd be playing at the wedding."],

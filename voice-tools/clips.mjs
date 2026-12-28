@@ -1,6 +1,6 @@
 // Lists every line the app can speak: [text, voice, file number]
 import fs from "node:fs"; import vm from "node:vm";
-const src = process.argv[2] + "/", code = ["data.js", "more.js", "south.js", "basics.js", "home.js", "extra.js", "glossary.js", "drills.js"].map(f => fs.readFileSync(src + f, "utf8")).join("\n");
+const src = process.argv[2] + "/", code = ["data.js", "more.js", "south.js", "basics.js", "home.js", "north.js", "extra.js", "glossary.js", "drills.js"].map(f => fs.readFileSync(src + f, "utf8")).join("\n");
 const chat = fs.readFileSync(src + "app.js", "utf8").match(/const CHAT = [^\n]*/)[0];
 // The drawings and picture stories sit in a file that also draws them: take the data, stub the drawing.
 const pics = fs.readFileSync(src + "pictures.js", "utf8"), part = (a, b) => pics.slice(pics.indexOf(a), pics.indexOf(b)), art = "const dome = () => '', dog = dome;" + part("const PICS", "KEYS.drawn =") + part("const STORIES", 'PICS["кот"]');
@@ -10,7 +10,7 @@ const extra = [];
 const seen = new Map(), add = (t, who, n) => { if (!seen.has(t)) seen.set(t, [t, who, n]); };
 STOPS.forEach((s, n) => {
   s.scene.turns.forEach(t => { const who = t.who || s.scene.who; add(t.say[0], who, n); t.opts.forEach(o => add(o[2], who, n)); });
-  add(s.letter[0], s.level === 4 ? "tamara" : s.level > 1 && n < 30 ? "pavel" : "nina", n);
+  add(s.letter[0], s.level === 5 ? "zoya" : s.level === 4 ? "tamara" : s.level > 1 && n < 30 ? "pavel" : "nina", n);
 });
 const cap = s => s[0].toUpperCase() + s.slice(1), isRu = s => !/[a-z]/i.test(s);
 STOPS.forEach((s, n) => { const say = t => add(t, "narrator", n);

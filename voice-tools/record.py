@@ -3,7 +3,7 @@ import torch, numpy as np, lameenc, json, re, os, sys
 sys.stdout.reconfigure(encoding='utf-8')
 SR=24000; out=sys.argv[1]+'/voice'; os.makedirs(out,exist_ok=True)
 m=torch.package.PackageImporter("model/v5_cis_base.pt").load_pickle("tts_models","model"); m.to(torch.device("cpu")); WARM=len(sys.argv)>3; torch.set_num_threads(3 if WARM else 8)
-VOICE=dict(male="dmitriy",second="vika",third="roman",narrator="ekaterina",tamara="zinaida",boris="roman",lena="vika",galya="oksana",anton="eduard",oleg="alexandr",pavel="dmitriy",nina="albina",rita="zara",timur="marat",vera="ramilia",misha="bogdan",anya="karina")
+VOICE=dict(male="dmitriy",second="vika",third="roman",narrator="ekaterina",tamara="zinaida",boris="roman",lena="vika",galya="oksana",anton="eduard",oleg="alexandr",pavel="dmitriy",nina="albina",rita="zara",timur="marat",vera="ramilia",misha="bogdan",anya="karina",yura="igor",zoya="alfia")
 NAMES=dict(zip("АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ","+а б+э в+э г+э д+э +е й+о ж+э з+э +и и_кр+аткое к+а +эль +эм +эн +о п+э +эр +эс т+э +у +эф х+а ц+э ч+э ш+а щ+а тв+ёрдый_зн+ак +ы м+ягкий_знак +э +ю +я".split(" ")))
 QUIET=set("в с к о у и а на по за от из до не ни но же ли бы то со во ко об под над при про для без".split())
 ALONE={'в':'в Москв+е','к':'к м+орю','с':'с др+угом'} # a lone consonant can't be spoken, so you hear it in front of a word
