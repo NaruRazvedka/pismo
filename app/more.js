@@ -221,7 +221,7 @@ read:{title:"Timur's diary, a week later",lines:[
 ["Что де'лают друзья', когда' Тиму'р возвраща'ется с ко'фе?","Опя'ть спят.",["Уже' занима'ются.","Пьют ко'фе."]],
 ["Почему' Са'ше ну'жно звони'ть ещё и в во'семь пятна'дцать?","Тиму'р в э'то вре'мя опя'ть спит.",["В семь он уже' в библиоте'ке.","В во'семь у него' конча'ются заня'тия."]]]},
 change:{word:"учи'ться",en:"to study",forms:[
-["учу'сь","Я _ в То'мске и живу' в общежи'тии.","I study in Tomsk and live in halls.","After ю add сь."],
+["учу'сь","Я _ в То'мске и живу' в общежи'тии.","I study in Tomsk and live in halls.","After у add сь."],
 ["у'чишься","Ты _ вме'сте с Тиму'ром?","Do you study with Timur?","Keep ишь and add ся."],
 ["у'чится","Моя' сестра' _ в Москве'.","My sister studies in Moscow.","The third person ends in тся without a soft sign."],
 ["у'чимся","Мы _ в одно'м университе'те.","We study at the same university.","The мы ending им takes ся."],
@@ -254,7 +254,7 @@ change:{word:"учи'ться",en:"to study",forms:[
     ],
     "note": {
       "title": "Two ways to say the date",
-      "text": ["For today's date, say пе'рвое ма'я. For something that happened on that day, say пе'рвого ма'я. The month stays in the genitive.", "In a year like 1974 only the last word changes to say “in 1974”. For the time, put в before the hour to say “at”."],
+      "text": ["For today's date, say пе'рвое ма'я. For something that happened on that day, say пе'рвого ма'я. The month stays in the genitive.", "In a year like 1974 only the last number changes to say “in 1974”, and год becomes году'. For the time, put в before the hour to say “at”."],
       "rows": [
         ["Сего'дня второ'е ма'я.", "Today is 2 May."],
         ["Мы прие'хали второ'го ма'я.", "We arrived on 2 May."],
@@ -816,7 +816,7 @@ change:{word:"учи'ться",en:"to study",forms:[
           ]
         },
         {
-          "say": ["Пиро'г у кота'. Кот уже' за столо'м. Что де'лать?", "The pie's next to the cat. He's already at the table. What shall we do?"],
+          "say": ["Пиро'г ря'дом с кото'м. Кот уже' за столо'м. Что де'лать?", "The pie's next to the cat. He's already at the table. What shall we do?"],
           "opts": [
             ["Дать ему' пиро'г.", "Give him the pie.", "А ма'ме что? Кота'?", "What do we give Mum? The cat?", 0],
             ["Забра'ть пиро'г и дать его' ма'ме.", "Take the pie and give it to Mum.", "Ма'ма уже' сама' забрала' пиро'г.", "Mum's already taken it herself.", 1]
@@ -1443,7 +1443,7 @@ change:{word:"учи'ться",en:"to study",forms:[
     ["Хочу', что'бы ты оста'лся","I want you to stay (to a man)",["хочу чтобы остался ты"]],
     ["Мы договори'лись встре'титься","We agreed to meet",["договорились мы встретиться","встретиться мы договорились","мы встретиться договорились","договорились встретиться мы"]],
     ["А кто хо'чет, что'бы мы уе'хали?","And who wants us to leave?",["а кто хочет чтобы уехали мы"]]],
-  "scene": {"who":"misha","set":"Misha has a guitar case and a plan for the wedding. Anya is on the phone. The post office closes for lunch at one.","goal":"Collect the twelfth letter before lunch and arrange a rehearsal for two.","turns":[{"say":["У меня' выходно'й. Хо'чешь, я сыгра'ю для тебя'?","It's my day off. Shall I play something for you?"],"opts":[["Да, дава'й до двух.","Yes, let's carry on till two.","А как же по'чта? В час переры'в.","What about the post office? Lunch is at one.",0],
+  "scene": {"who":"misha","set":"Misha has a guitar case and a plan for the wedding. Anya is on the phone. The post office closes for lunch at one.","goal":"Collect the twelfth letter before lunch and arrange a rehearsal for two.","turns":[{"say":["У меня' выходно'й. Хо'чешь, я сыгра'ю для тебя'?","It's my day off. Shall I play something for you?"],"opts":[["Да, дава'й до двух.","Yes, let's play till two.","А как же по'чта? В час переры'в.","What about the post office? Lunch is at one.",0],
     ["Хочу', но снача'ла мне ну'жно на по'чту.","Yes, but I need to go to the post office first.","Тогда' я с тобо'й.","I'll come with you, then.",1]]},
     {"who":"vera","say":["Вы за письмо'м? До переры'ва пять мину'т.","Here for a letter? Five minutes till lunch."],"opts":[["Да, вот мой па'спорт.","Yes, here's my passport.","Успе'ли. Вот письмо' но'мер двена'дцать.","Just in time. Here's letter number twelve.",1],
     ["Нет, мы пришли', что'бы сыгра'ть вам пе'сню.","No, we've come to play you a song.","Е'сли коро'ткую, то мо'жно. А письмо'?","A short one would be fine. What about the letter?",0]]},
@@ -1787,7 +1787,7 @@ change:{word:"учи'ться",en:"to study",forms:[
       "lines": [
         ["Приве'т, ма'ма! Э'то Ле'на.", "Hi, Mum! It's Lena."],
         ["Тут Са'ша и Бори'с.", "Sasha and Boris are here."],
-        ["Я из Ки'рова. Бори'с из Ки'рова.", "I'm from Kirov. Boris is from Kirov."],
+        ["Бори'с то'же из Ки'рова.", "Boris is from Kirov too."],
         ["Да, ма'ма. Хорошо'.", "Yes, Mum. All right."]
       ],
       "qs": [

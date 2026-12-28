@@ -26,7 +26,7 @@ Object.assign(ACT, {
 const some = (list, n) => shuffle(list).slice(0, n), capital = (s, yes) => yes ? cap(s) : s;
 // A drill sentence waits until every word in it has turned up on the journey.
 let debut; const metBy = (text, n) => { if (!debut) { debut = new Map(); STOPS.forEach((s, i) => [...s.words, ...s.note.rows, ...s.builds, s.letter, ...(s.read?.lines || []), ...s.fills.map(f => [f[0] + " " + f[1]]), ...(s.change?.forms || []).map(f => [f[0] + " " + f[1]]), ...s.scene.turns.flatMap(t => [t.say, ...t.opts.flatMap(o => [[o[0]], [o[2]]])])].forEach(([ru]) => { for (const w of ru.match(/[а-яё][а-яё'-]*/gi) || []) { const f = find(w); if (f && !debut.has(f.lemma)) debut.set(f.lemma, i); } })); }
-  return (text.match(/[а-яё][а-яё'-]*/gi) || []).every(w => { const f = find(w); return f && (!f.k || debut.get(f.lemma) <= n); }); };
+  return (text.match(/[а-яё][а-яё'-]*/gi) || []).every(w => { const f = find(w); return f && (!f.k || !(debut.get(f.lemma) > n)); }); };
 const deckItems = (d, n = Math.max(lastRead(), 6)) => DRILLS[d].items.filter(x => x[5] <= n && metBy(x[0].replace("_", x[1]), n));
 const drill = ([q, a, w, en, why], typed) => { const first = q[0] === "_", pair = [q.replace("_", capital(a, first)), en];
   return typed ? { ...write([a, en]), k:undefined, fill:q, pair, why } : pick({ q:"Which form fits?", fill:q, big:q, a:capital(a, first), w:some(w, 3).map(x => capital(x, first)), en, why, pair }); };
